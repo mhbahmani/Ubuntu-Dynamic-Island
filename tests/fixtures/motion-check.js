@@ -12,6 +12,13 @@ const box = actor => {
     const [x, y] = actor.get_transformed_position(), [width, height] = actor.get_transformed_size();
     return {x, y, width, height, cx: x + width / 2, cy: y + height / 2};
 };
+// The part of an item that paints: its transformed box, narrowed by its clip.
+const shownBox = actor => {
+    const whole = box(actor);
+    if (!actor.has_clip) return whole;
+    const [x, , width] = actor.get_clip(), ratio = whole.width / Math.max(1, actor.width);
+    return {...whole, x: whole.x + x * ratio, width: width * ratio};
+};
 async function settled(surface, state) {
     for (let i = 0; i < 200 && (surface.state !== state ||
         (state === 'collapsed' && surface.actor.get_transition('width'))); i++) await delay(20);
@@ -33,7 +40,7 @@ async function checkGlide(app, desktop, scale, tolerance) {
         const before = box(surface.actor), samples = [];
         paintId = global.stage.connect('after-paint', () => samples.push({surface: box(surface.actor),
             items: app._pill._content.get_children().filter(actor => actor.visible)
-                .map(actor => ({actor, box: box(actor), width: actor.width, opacity: actor.get_paint_opacity()}))}));
+                .map(actor => ({actor, box: shownBox(actor), width: actor.width, opacity: actor.get_paint_opacity()}))}));
         app._settings.set_boolean('pill-show-date', show);
         await delay(80); // the notch re-measures on an idle
         for (let i = 0; i < 100 && surface.actor.get_transition('width'); i++) await delay(20);
@@ -74,6 +81,7 @@ async function checkGlide(app, desktop, scale, tolerance) {
             assert(samples.some(frame => frame.items.some(item => item.actor === date &&
                 item.opacity > 10 && item.opacity < 245)), `Date indicator did not fade ${show ? 'in' : 'out'}`);
         }
+        await checkInPlace(app, scale, tolerance);
         for (const mode of ['power-saver', 'extension', 'desktop']) {
             quickSettings._powerProfiles.quickSettingsItems[0]._proxy.ActiveProfile = mode;
             app._settings.set_boolean('disable-animations', mode === 'extension');
@@ -93,6 +101,79 @@ async function checkGlide(app, desktop, scale, tolerance) {
         app._settings.set_boolean('pill-show-date', savedDate);
         await delay(80);
         surface._snapCollapsed();
+    }
+}
+
+// An item that stays but changes text ("1" → "0 · ✓3" and back) glides to its
+// new width with its leading edge fixed while the old text fades out under the
+// moving edge; nothing vanishes before the glide or crosses a neighbour.
+async function checkInPlace(app, scale, tolerance) {
+    const pill = app._pill, agents = pill._agents, label = pill._agentsText;
+    const saved = {state: app._states.agents, show: app._settings.get_boolean('pill-show-agents')};
+    const render = sessions => { app._states.agents = {connected: true, sessions}; app._renderPill(); };
+    try {
+        app._settings.set_boolean('pill-show-agents', true);
+        render([{state: 'working'}]);
+        app._island._snapCollapsed(); pill._finishMotion(); await delay(80);
+        for (const [sessions, text] of [[[1, 2, 3].map(() => ({state: 'finished'})), '0 · ✓3'], [[{state: 'working'}], '1']]) {
+            const start = shownBox(agents), samples = [];
+            const startText = label.text;
+            let captured = false, capture = null;
+            const paintId = global.stage.connect('after-paint', () => {
+                const fading = [...pill._layout.ghosts.keys()][0]?.opacity;
+                if (!captured && fading > 90 && fading < 170) {
+                    captured = true;
+                    capture = app._capture(`motion-in-place-${text === '1' ? 'shrink' : 'grow'}`);
+                }
+                const ghost = [...pill._layout.ghosts.keys()][0];
+                // Mid-change the item owns its gliding span; a shrinking item's
+                // new content is narrower than that region.
+                const item = shownBox(agents), span = pill._resize.get(agents)?.span;
+                if (span != null) item.width = Math.max(item.width, span * item.height / Math.max(1, agents.height));
+                samples.push({item, label: label.get_paint_opacity(),
+                    ghost: ghost ? {text: ghost.text, opacity: ghost.get_paint_opacity(), box: shownBox(ghost)} : null,
+                    others: pill._content.get_children().filter(actor => actor.visible && actor !== agents && !pill._layout.ghosts.has(actor))
+                        .map(shownBox)});
+            });
+            render(sessions);
+            for (let i = 0; i < 150 && (pill._resize.size || app._island.actor.get_transition('width')); i++) await delay(20);
+            await delay(60);
+            global.stage.disconnect(paintId);
+            await capture;
+            const end = shownBox(agents);
+            assert(label.text === text, `Agents text did not change to ${text}`);
+            const grows = end.width > start.width;
+            assert(Math.abs(end.width - start.width) > 8 * scale, 'Agents text change did not change its width');
+            const between = samples.filter(frame => frame.item.width > Math.min(start.width, end.width) + tolerance &&
+                frame.item.width < Math.max(start.width, end.width) - tolerance);
+            assert(between.length >= 2, `In-place ${grows ? 'growth' : 'shrink'} snapped without intermediate frames`);
+            for (const frame of between) {
+                for (const other of frame.others)
+                    assert(other.x + other.width <= frame.item.x + tolerance || other.x >= frame.item.x + frame.item.width - tolerance,
+                        'A neighbour overlapped the changing item');
+            }
+            const ghosted = samples.filter(frame => frame.ghost?.text === startText);
+            assert(ghosted.some(frame => frame.ghost.opacity > 10 && frame.ghost.opacity < 245),
+                `Old text "${startText}" did not fade out during the glide`);
+            for (const frame of ghosted) {
+                assert(frame.ghost.box.x >= frame.item.x - tolerance &&
+                    frame.ghost.box.x + frame.ghost.box.width <= frame.item.x + frame.item.width + tolerance,
+                'Old text showed outside the changing item');
+            }
+            if (!grows) {
+                // The old text is trimmed by the closing edge, not gone first.
+                const half = between[Math.floor(between.length / 2)];
+                assert(half.ghost && half.ghost.opacity > 25, 'Old text vanished before the shrink was half done');
+            }
+            assert(samples.some(frame => frame.label > 10 && frame.label < 245), 'New text appeared without a fade');
+            assert(pill._layout.ghosts.size === 0 && label.opacity === 255 && !agents.has_clip,
+                'In-place change left a ghost, a faded label or a clip');
+        }
+    } finally {
+        app._settings.set_boolean('pill-show-agents', saved.show);
+        app._states.agents = saved.state;
+        app._renderPill();
+        pill._finishMotion();
     }
 }
 

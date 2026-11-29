@@ -12,7 +12,7 @@ import Clutter from 'gi://Clutter';
 import {weatherSceneKind, temperature} from '../services/weather-model.js';
 import {icon, label, row} from './widgets.js';
 import {compactRate} from '../services/format.js';
-import {itemFrame, SHRUNK_SCALE} from '../services/notch-motion.js';
+import {crossfade, glideCurve, itemFrame, SHRUNK_SCALE} from '../services/notch-motion.js';
 import {NotchLayout} from './notch-layout.js';
 
 // Compact notch content shown while collapsed. The St.Button gives keyboard
@@ -40,6 +40,7 @@ export class Pill {
         });
         this._content = content;
         this._motion = new Map();
+        this._resize = new Map();
         this._baseOpacity = new Map();
         this._timeline = null;
         // The peek overlays the indicators at their width; a zero natural
@@ -167,6 +168,10 @@ export class Pill {
         const groups = [...Object.values(this._items), this._connection];
         this._groups = groups;
         for (const group of groups) group.set_pivot_point(0.5, 0.5);
+        // Labels whose text changes in place cross-fade from a ghost of the
+        // old text while their item glides to its new width.
+        this._morphLabels = new Map([[this._agentsText, this._agents], [this._notificationsText, this._notifications],
+            [this._commuteValue, this._commute], [this._eventText, this._event], [this._title, this._media]]);
         // A leaving item still shows while it fades; size the notch without it.
         const shown = group => this._shown(group);
         this.actor._islandSettle = () => this._finishMotion();
@@ -261,6 +266,7 @@ export class Pill {
 
     render({agents, showAgents = false, notifications = null, showNotifications = false, event = null, media, system, connection, offlineMode = 'icon', bluetooth, expanded, showMetrics, showTitle = true, weather, showWeather = false, showNetwork = false, units = 'celsius', order = [], arrowStyle = 'chevron', arrowAngle = 80, weatherStyle = 'colorful', commute, showCommute = false, titleMode = 'fixed', titleCharacters = 12, animations = true, showDate = false, dateOptions = {}, showTime = false, timeOptions = {}, cpuHideIdle = false, cpuThreshold = 50, networkLayout = 'inline'}) {
         const before = this._requestedItems();
+        const previous = this._measureItems(before);
         this._expanded = expanded;
         this._timeOptions = timeOptions;
         this._setNetworkLayout(networkLayout);
@@ -378,7 +384,7 @@ export class Pill {
         if (this._event.visible) description.push(this._event.accessible_name);
         this._description = description;
         this._updateDescription();
-        this._moveItems(before);
+        this._moveItems(before, previous);
         return {connectionEdge: connectionState.edge};
     }
 
@@ -398,28 +404,105 @@ export class Pill {
         this._baseOpacity.set(group, opacity);
         const motion = this._motion.get(group);
         group.opacity = Math.round(opacity * (motion ? motion.opacity : 1));
+        const ghost = this._resize.get(group)?.ghost;
+        if (ghost) ghost.opacity = Math.round(opacity * this._resize.get(group).ghostOpacity);
+    }
+
+    // Widths the shown items occupy on screen now (mid-glide, the width they
+    // are passing through) and the text of labels that may change in place.
+    // Read stored allocations only: measuring sizes or forcing a relayout in
+    // the middle of render() can leave Clutter's size caches stale.
+    _measureItems(shown) {
+        if (!this.actor.mapped || this._expanded) return null;
+        const widths = new Map();
+        for (const group of shown)
+            widths.set(group, this._resize.get(group)?.span ?? group.allocation.get_width());
+        const texts = new Map();
+        for (const label of this._morphLabels.keys()) {
+            // A title shows through its clipped viewport.
+            const viewport = label === this._title ? this._mediaTitle.actor.allocation.get_width() : Infinity;
+            texts.set(label, {text: label.text, visible: label.visible,
+                width: Math.min(label.allocation.get_width(), viewport)});
+        }
+        return {widths, texts};
     }
 
     // Appearing items fade in as their neighbours make room; disappearing
-    // ones fade out before the gap closes, on the island's glide timing.
-    _moveItems(before) {
+    // ones fade out as the gap closes, on the island's glide timing. Items
+    // that stay but change text glide to the new width while the old text
+    // fades out under the moving edge.
+    _moveItems(before, previous) {
         let changed = false;
         for (const group of this._groups) {
             const wanted = group.visible;
             const motion = this._motion.get(group);
             if (motion?.to === 0) group.visible = true;
             if (wanted === before.has(group)) continue;
+            this._dropResize(group);
             this._motion.set(group, {...(motion ?? (wanted
                 ? {presence: 0, opacity: 0, scale: SHRUNK_SCALE}
                 : {presence: 1, opacity: 1, scale: 1})), to: wanted ? 1 : 0});
             group.visible = true;
             changed = true;
         }
+        if (previous) {
+            for (const group of before) {
+                if (!group.visible || this._motion.has(group)) continue;
+                const from = previous.widths.get(group);
+                const labels = [...this._morphLabels].filter(([label, owner]) => owner === group &&
+                    previous.texts.get(label).visible && previous.texts.get(label).text &&
+                    previous.texts.get(label).text !== label.text).map(([label]) => label);
+                // Compare text, not sizes: measuring here, mid-restyle, can
+                // leave Clutter's size caches stale (e.g. after the rates
+                // layout switches). The glide reads the new width per frame.
+                if (labels.length === 0) continue;
+                const resize = this._resize.get(group) ?? {span: from, ghostOpacity: 0, labelOpacity: 1};
+                this._ghost(group, resize, labels[0], previous.texts.get(labels[0]));
+                this._resize.set(group, resize);
+                changed = true;
+            }
+        }
         if (changed) this._startMotion();
     }
 
+    // Old text drawn over its replacement while it fades; ui/notch-layout.js
+    // places it on the label and clips it to the item's region.
+    _ghost(group, resize, label, previous) {
+        if (resize.ghost) this._removeGhost(resize);
+        const ghost = new St.Label({text: previous.text, style_class: label.style_class, reactive: false,
+            clip_to_allocation: true, y_align: Clutter.ActorAlign.CENTER});
+        // The label inherits its colour from its item; the ghost sits beside it.
+        const color = label.get_theme_node().get_foreground_color();
+        ghost.set_style(`color: rgba(${color.red}, ${color.green}, ${color.blue}, ${color.alpha / 255});`);
+        this._layout.ghosts.set(ghost, {label, group, width: Math.max(1, previous.width)});
+        this._content.add_child(ghost);
+        // An interrupted change hands over whichever text was showing more.
+        resize.ghostOpacity = Math.max(resize.ghostOpacity, resize.labelOpacity);
+        resize.labelOpacity = 0;
+        resize.ghost = ghost;
+        resize.label = label;
+        ghost.opacity = Math.round((this._baseOpacity.get(group) ?? 255) * resize.ghostOpacity);
+        label.opacity = 0;
+    }
+
+    _removeGhost(resize) {
+        this._layout.ghosts.delete(resize.ghost);
+        resize.ghost.destroy();
+        resize.ghost = null;
+        if (resize.label) resize.label.opacity = 255;
+        resize.label = null;
+    }
+
+    _dropResize(group) {
+        const resize = this._resize.get(group);
+        if (!resize) return;
+        if (resize.ghost) this._removeGhost(resize);
+        this._layout.span.delete(group);
+        this._resize.delete(group);
+    }
+
     _startMotion() {
-        if (this._motion.size === 0) return;
+        if (this._motion.size === 0 && this._resize.size === 0) return;
         const duration = this.actor._islandMotionMs?.() ?? 0;
         if (duration <= 0 || !this.actor.mapped) {
             this._finishMotion();
@@ -427,6 +510,8 @@ export class Pill {
         }
         for (const motion of this._motion.values())
             motion.from = {presence: motion.presence, opacity: motion.opacity, scale: motion.scale};
+        for (const resize of this._resize.values())
+            resize.from = {span: resize.span, ghost: resize.ghostOpacity, label: resize.labelOpacity};
         if (!this._timeline) {
             this._timeline = new Clutter.Timeline({actor: this._content});
             this._timeline.connect('new-frame', () => this._stepMotion(this._timeline.get_progress()));
@@ -445,12 +530,25 @@ export class Pill {
             group.opacity = Math.round((this._baseOpacity.get(group) ?? 255) * motion.opacity);
             group.scale_x = group.scale_y = motion.scale;
         }
+        for (const [group, resize] of this._resize) {
+            // Follow the item's current natural width: a title's budget can
+            // settle after render().
+            const width = group.get_preferred_width(-1)[1];
+            resize.span = resize.from.span + (width - resize.from.span) * glideCurve(t);
+            this._layout.span.set(group, resize.span);
+            if (!resize.ghost) continue;
+            const fade = crossfade(resize.from, t);
+            resize.ghostOpacity = fade.ghost;
+            resize.labelOpacity = fade.label;
+            resize.ghost.opacity = Math.round((this._baseOpacity.get(group) ?? 255) * fade.ghost);
+            resize.label.opacity = Math.round(255 * fade.label);
+        }
         this._layout.layout_changed();
     }
 
     _finishMotion() {
         this._timeline?.stop();
-        if (this._motion.size === 0) return;
+        if (this._motion.size === 0 && this._resize.size === 0) return;
         for (const [group, motion] of this._motion) {
             if (motion.to === 0) group.visible = false;
             this._layout.presence.delete(group);
@@ -458,6 +556,7 @@ export class Pill {
             group.scale_x = group.scale_y = 1;
         }
         this._motion.clear();
+        for (const group of [...this._resize.keys()]) this._dropResize(group);
         this._layout.layout_changed();
     }
 
