@@ -19,7 +19,9 @@ Runtime paths in this guide are relative to `extension/`. Run development comman
 - `extension.js` owns service construction, shared snapshots, visibility routing,
   settings handlers and teardown. `ui/island.js` owns the surface, modal input and
   expansion; `ui/card.js` owns tabs and shared page transitions; `ui/pill.js` owns
-  collapsed indicators. `prefs.js` and `preferences/` run outside Shell.
+  collapsed indicators and their motion, placed by `ui/notch-layout.js` with the
+  curves in `services/notch-motion.js` (see Notch motion). `prefs.js` and
+  `preferences/` run outside Shell.
 - Media, System, Sound and Bluetooth are enabled by default. Weather, Commute,
   Agents, Notifications and Calendar are implemented opt-in tabs. Calendar's
   module toggle is live; the other module toggles and metrics interval are read
@@ -193,6 +195,49 @@ features. This extension runs inside GNOME Shell: blocking it blocks the desktop
   reversals. Reuse native transitions and respect both reduced-motion settings.
   Use `ui/island.js`, the shared transition in `ui/card.js`, and
   `tests/fixtures/motion-check.js` as the implementation and regression baseline.
+
+## Notch motion
+
+Every change to the collapsed notch's width or content animates through one
+shared system, so new items and features must plug into it rather than adding
+their own animations. Implementation: `ui/island.js` (`_resizeCollapsed()`,
+`_glideMs()`), `ui/pill.js` (`_motion`, `_resize`, `_morphLabels`),
+`ui/notch-layout.js` and `services/notch-motion.js`.
+
+- The surface glides between collapsed widths from the centre on
+  `EASE_IN_OUT_CUBIC` for `_glideMs()` (animation duration × `GLIDE_SCALE`).
+  Item motion runs on one `Clutter.Timeline` per glide with the same duration
+  and `glideCurve()`, and restarts from the current pose when interrupted.
+  Never add a separate easing, duration, JS timer or per-item copy.
+- Items keep their natural widths; labels never reflow per frame. Entering and
+  leaving items change `presence`; items whose text changes in place glide a
+  `span` with their leading edge fixed while a ghost of the old text fades out.
+  Each item is clipped to its share of the row, so nothing overlaps a
+  neighbour or crosses the border. Leaving content stays visible until its
+  space has nearly closed; never let it vanish before the notch shrinks, or
+  appear before its space opens.
+- New notch items: add the group to `groups` and `_items` in `ui/pill.js` so it
+  enters and leaves automatically. Register every label whose text can change
+  while shown in `_morphLabels`. Update a leaving item's text only while it is
+  visible, so it fades out with its last content. Set group opacity through
+  `_setOpacity()`, never directly, so stale or dimmed states compose with fades.
+- Detect in-place changes by comparing text. In `render()`, read only stored
+  allocations (`actor.allocation`); calling `get_preferred_width()` or
+  `get_allocation_box()` mid-render (for example right after a style-class
+  change) leaves Clutter's size caches stale. `make smoke`'s rate-width check
+  catches this.
+- Snap with no motion when `_islandMotionMs()` is 0: animations disabled,
+  GNOME reduced motion, power saver (`powerSaverActive()` in `ui/power.js`),
+  a hidden or concealed notch, or any state other than collapsed. The surface
+  also snaps on a scale change. Opening settles item motion first
+  (`_islandSettle()`).
+- Takeovers that replace the notch content (such as a future touch prompt)
+  reuse the same glide and fades and follow these rules.
+- Changing motion: update `tests/notch-motion.test.mjs` (curves, slots, clip
+  regions) and `tests/island.test.mjs` (surface glide and snapping), extend
+  `checkGlide`/`checkInPlace` in `tests/fixtures/motion-check.js`, then run
+  `python3 tests/preview.py --check-motion --headless --defaults` and
+  `make smoke`. Look at a mid-glide capture, not only the assertions.
 
 ## GNOME integration constraints
 
