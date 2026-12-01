@@ -13,7 +13,7 @@ import subprocess
 import re
 import tempfile
 import time
-from shell_command import shell_command, stop_process_group
+from shell_command import crash_lines, shell_command, stop_process_group
 
 SMOKE_TIMEOUT = 240
 # The fixture's last line: the overall PASS summary or the first failure.
@@ -54,6 +54,7 @@ def main():
                         'island-smoke', 'island-smoke', headless=True, size='1280x960', test_animations=True)],
                        env=environment, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         finished_at = None
+        stopped_at = None
         while session.poll() is None:
             time.sleep(0.5)
             if finished_at is None:
@@ -62,6 +63,7 @@ def main():
                     finished_at = time.monotonic()
             # Leave time for trailing JS errors or unref assertions to be logged.
             if finished_at is not None and time.monotonic() - finished_at >= 2:
+                stopped_at = len(log_path.read_text(errors="replace"))
                 stop_process_group(session)
         timed_out = session.returncode == 124
     log = log_path.read_text(errors="replace")
@@ -70,7 +72,7 @@ def main():
     if timed_out:
         print(f"Smoke session timed out after {SMOKE_TIMEOUT} s before finishing", flush=True)
     return 0 if ("[Island Smoke] PASS:" in log and "[Island Smoke] FAIL" not in log
-                 and not EXTENSION_ERROR.search(log) and "JS ERROR" not in log
+                 and not EXTENSION_ERROR.search(log) and not crash_lines(log, stopped_at)
                  and "g_object_unref: assertion" not in log) else 1
 
 

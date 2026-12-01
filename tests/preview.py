@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 
-from shell_command import shell_command, stop_process_group
+from shell_command import crash_lines, shell_command, stop_process_group
 
 
 def preview_size(value):
@@ -157,6 +157,7 @@ def main():
     print('UI settings: ' + ('copied from your desktop; preview edits are temporary.' if ui_settings else 'fixed demo defaults.'), flush=True)
     print('Close the preview window or press Ctrl+C to stop. Rerun after editing source.', flush=True)
     with (root / 'runtime.log').open('w') as log:
+        stopped_at = None
         process = subprocess.Popen(command, env=environment, stdout=log, stderr=subprocess.STDOUT,
                                    start_new_session=True)
         try:
@@ -182,6 +183,8 @@ def main():
             else:
                 code = process.wait(timeout=duration)
         except (KeyboardInterrupt, subprocess.TimeoutExpired):
+            # Shell's own teardown after this point is judged separately.
+            stopped_at = len((root / 'runtime.log').read_text(errors='replace'))
             stop_process_group(process)
             code = 0
     output = (root / 'runtime.log').read_text()
@@ -190,7 +193,9 @@ def main():
     if not ready:
         print(f'Preview did not initialize. See {root / "runtime.log"}')
         return 1
-    if 'Clutter:ERROR' in output or 'Bail out!' in output or 'JS ERROR' in output:
+    crashes = crash_lines(output, stopped_at)
+    if crashes:
+        print('\n'.join(crashes[:5]))
         print(f'Preview crashed. See {root / "runtime.log"}')
         return 1
     if args.check_input and '[Island Preview] INPUT PASS' not in output:

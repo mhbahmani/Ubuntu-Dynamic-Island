@@ -11,7 +11,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from shell_command import shell_command, stop_process_group
+from shell_command import crash_lines, shell_command, stop_process_group
 
 spec = importlib.util.spec_from_file_location('ci_runner', Path(__file__).resolve().parents[1] / 'scripts/ci/run.py')
 runner = importlib.util.module_from_spec(spec)
@@ -95,6 +95,19 @@ class CompatibilityHarness(unittest.TestCase):
         self.assertIsNotNone(process.returncode)
         with self.assertRaises(ProcessLookupError):
             os.killpg(process.pid, 0)
+
+    def test_shell_teardown_errors_only_count_when_they_involve_the_extension(self):
+        teardown = ('(gnome-shell:1): Gjs-CRITICAL **: JS ERROR: TypeError: layout is null\n'
+                    '_rebuildCalendar@resource:///org/gnome/shell/ui/calendar.js:712:13\n')
+        log = '[Island Preview] NOTIFICATIONS PASS\n\n' + teardown + '\nShutting down GNOME Shell\n'
+        stopped = log.index('(gnome-shell')
+        self.assertEqual(crash_lines(log, stopped), [], "Shell's own teardown race must not fail a passing check")
+        self.assertEqual(len(crash_lines(log, len(log))), 1, 'Errors before the harness stops Shell still count')
+        self.assertEqual(len(crash_lines(log)), 1, 'Without a stop point every error counts')
+        ours = log.replace('resource:///org/gnome/shell/ui/calendar.js', 'file:///x/ubuntu-island@mhbahmani.github.io/ui/card.js')
+        self.assertEqual(len(crash_lines(ours, stopped)), 1, 'Extension errors during teardown still count')
+        self.assertEqual(len(crash_lines('ok\n\nClutter:ERROR boom\n', 0)), 0)
+        self.assertEqual(len(crash_lines('Bail out! early\n\nlater', 999)), 1)
 
     def test_launch_flags_follow_available_backend(self):
         with patch('shell_command.subprocess.check_output', return_value='--headless --nested --no-x11 --force-animations'):

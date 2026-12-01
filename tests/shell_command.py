@@ -5,6 +5,32 @@ import subprocess
 import time
 
 
+EXTENSION_UUID = 'ubuntu-island@mhbahmani.github.io'
+CRASH_MARKERS = ('JS ERROR', 'Clutter:ERROR', 'Bail out!')
+
+
+def crash_lines(log, stopped_at=None):
+    """Crash markers in a Shell log, ignoring Shell's own teardown noise.
+
+    Everything logged before the harness began stopping Shell (`stopped_at`, a
+    length of `log`) counts. Later, Shell destroys its UI while its D-Bus
+    services exit in no fixed order; GNOME 48's calendar, for example, can
+    throw "layout is null" when evolution-data-server vanishes after the
+    calendar was destroyed. Such errors only count when their trace involves
+    the extension.
+    """
+    found = []
+    blocks = log.split('\n\n')
+    offset = 0
+    for block in blocks:
+        start, offset = offset, offset + len(block) + 2
+        if not any(marker in block for marker in CRASH_MARKERS):
+            continue
+        if stopped_at is None or start < stopped_at or EXTENSION_UUID in block:
+            found.extend(line for line in block.splitlines() if any(marker in line for marker in CRASH_MARKERS))
+    return found
+
+
 def stop_process_group(process, grace=5):
     """Stop a session started with start_new_session and wait for all of it.
 
