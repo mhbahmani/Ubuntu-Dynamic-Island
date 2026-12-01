@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, statSync} from 'node:fs';
-import {CLOUD_SIZE, PRECIP, SKY_COLORS, skyAssets, skyLayout, cloudPose, precipPose, rollEvent, eventPose,
+import {CLOUD_SIZE, PRECIP, SKY_COLORS, CALM_WIND, skyAssets, skyLayout, skyWind, seededRandom, cloudPose, precipPose, rollEvent, eventPose,
     subtleEvent, eventDelay} from '../extension/services/weather-sky.js';
 
 const KINDS = ['sun', 'clouds', 'rain', 'snow', 'night', 'clouds-night', 'rain-night', 'snow-night'];
@@ -36,11 +36,12 @@ test('every condition has a sky and only ships layers that exist and fit the loa
     assert.ok(!skyAssets('sun').some(name => name.startsWith('cloud-dark')));
 });
 
-test('arrangements vary between openings but stay within each recipe', () => {
-    const layouts = Array.from({length: 40}, (_, i) => skyLayout('clouds', seeded(i + 1)));
-    const signature = layout => layout.clouds.map(c => `${c.asset}:${c.flip}:${c.x.toFixed(2)}`).join('|') + layout.wind;
-    assert.ok(new Set(layouts.map(signature)).size > 30, 'Cloud arrangements barely change');
-    assert.ok(new Set(layouts.map(layout => layout.wind)).size === 2);
+test('a place and day keep one arrangement; other places and days vary', () => {
+    const same = () => skyLayout('clouds', seededRandom('35.69,51.39:2026-12-01|clouds'));
+    assert.deepEqual(same(), same(), 'Reopening must not reshuffle the sky');
+    const layouts = Array.from({length: 40}, (_, i) => skyLayout('clouds', seededRandom(`35.69,51.39:2026-12-${i + 1}|clouds`)));
+    const signature = layout => layout.clouds.map(c => `${c.asset}:${c.flip}:${c.x.toFixed(2)}`).join('|');
+    assert.ok(new Set(layouts.map(signature)).size > 30, 'Cloud arrangements barely change between days');
     for (const layout of layouts) {
         assert.ok(layout.clouds.length >= 2 && layout.clouds.length <= 3);
         assert.equal(new Set(layout.clouds.map(c => c.asset)).size, layout.clouds.length, 'A layout repeats one cloud shape');
@@ -49,12 +50,30 @@ test('arrangements vary between openings but stay within each recipe', () => {
             assert.ok(cloud.x >= 0 && cloud.x < 1 && cloud.opacity > 0 && cloud.opacity <= 1);
         }
     }
-    const rain = skyLayout('rain-night', seeded(7));
-    assert.ok(rain.clouds.every(c => c.asset.startsWith('cloud-night-')));
-    assert.equal(Math.sign(rain.precip.angle), -rain.wind, 'Rain should slant with the wind');
+    assert.ok(skyLayout('rain-night', seeded(7)).clouds.every(c => c.asset.startsWith('cloud-night-')));
     assert.equal(skyLayout('night', seeded(3)).clouds.length, 0);
     assert.equal(skyLayout('night', seeded(3)).events, true);
     assert.equal(skyLayout('rain', seeded(3)).events, false);
+});
+
+test('clouds drift and rain slants with the reported wind, never at random', () => {
+    // Wind "from" the west blows east: clouds move right, rain leans right.
+    const west = skyWind({windFrom: 270, wind: 30});
+    const east = skyWind({windFrom: 90, wind: 30});
+    assert.equal(west.direction, 1);
+    assert.equal(east.direction, -1);
+    for (let i = 0; i < 20; i++) {
+        const rain = skyLayout('rain', seeded(i), west);
+        assert.equal(rain.wind, 1);
+        assert.ok(rain.precip.angle < 0, 'Rain must lean the same way every time for the same wind');
+        assert.ok(skyLayout('rain', seeded(i), east).precip.angle > 0);
+    }
+    assert.ok(skyWind({windFrom: 270, wind: 40}).slant > skyWind({windFrom: 270, wind: 5}).slant);
+    assert.ok(skyWind({windFrom: 270, wind: 40}).drift > skyWind({windFrom: 270, wind: 5}).drift);
+    assert.ok(skyWind({windFrom: 0, wind: 40}).slant < skyWind({windFrom: 270, wind: 40}).slant, 'A north wind barely slants rain sideways');
+    assert.deepEqual(skyWind({}), CALM_WIND, 'Missing wind data uses one fixed calm default');
+    const calm = skyLayout('rain', seeded(1));
+    assert.equal(calm.precip.angle, -CALM_WIND.slant);
 });
 
 test('clouds wrap around without jumping and precipitation tiles loop seamlessly', () => {

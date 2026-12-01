@@ -1,7 +1,8 @@
 // Realistic sky for the Weather tab: which pre-rendered layers each condition
-// uses, a randomised arrangement chosen each time the tab opens, and the pose
-// of every layer at time t. Pure functions only; ui/weather-scene.js applies
-// them to actors. Sizes are logical pixels before the display scale.
+// uses, an arrangement that stays put for a place, day and condition, and the
+// pose of every layer at time t. Clouds drift and rain slants with the real
+// wind. Pure functions only; ui/weather-scene.js applies them to actors.
+// Sizes are logical pixels before the display scale.
 
 export const FRAME_MS = 84; // At most 12 fps, matching the project's weather motion cap.
 export const SUBTLE_SECONDS = 4;
@@ -16,7 +17,7 @@ export const SKY_COLORS = {
     'rain-night': ['#0a0e15', '#202a36'], 'snow-night': ['#111824', '#2a3544'],
 };
 
-// Ranges are [min, max]; one value is drawn from each when the tab opens.
+// Ranges are [min, max]; one value is drawn from each per place, day and condition.
 const RECIPES = {
     sun: {body: 'sun', wisp: {chance: .5, tone: 'light', y: [.3, .5], scale: [.45, .6], speed: [4, 7], opacity: [.25, .4]}},
     clouds: {body: 'sun', clouds: {tone: 'light', bands: [[-.12, .02], [.08, .22], [.4, .54]], count: [2, 3],
@@ -68,18 +69,44 @@ export function skyAssets(kind) {
     return [...assets];
 }
 
-// A fresh arrangement: cloud shapes, mirroring, size, height, speed and the
-// shared wind direction, plus precipitation slant, sway and star offset.
-export function skyLayout(kind, random = Math.random) {
+// Deterministic random numbers, so a place, day and condition always get the
+// same sky: reopening the tab or restarting Shell does not reshuffle it.
+export function seededRandom(text) {
+    let seed = 2166136261;
+    for (const char of String(text)) seed = Math.imul(seed ^ char.codePointAt(0), 16777619);
+    return () => {
+        seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+}
+
+// Screen motion from the reported wind: "from" degrees (meteorological) and
+// km/h. Wind from the west pushes clouds right and slants rain that way;
+// stronger wind drifts clouds faster and slants rain more. Without data the
+// sky uses a calm, fixed default instead of guessing.
+export const CALM_WIND = {direction: 1, slant: 6, drift: 1};
+export function skyWind(current) {
+    const from = Number(current?.windFrom), speed = Number(current?.wind);
+    if (!Number.isFinite(from)) return CALM_WIND;
+    const across = -Math.sin(from * Math.PI / 180); // +1 when blowing toward the east
+    const strength = Number.isFinite(speed) ? Math.max(0, Math.min(1, speed / 40)) : .3;
+    return {direction: across < 0 ? -1 : 1, slant: Math.round(3 + 13 * strength * Math.abs(across)),
+        drift: Math.round((.6 + 1.2 * strength) * 10) / 10};
+}
+
+// The arrangement: cloud shapes, mirroring, size, height and speed, plus
+// precipitation phase, snow sway and star offset, drawn from `random`.
+export function skyLayout(kind, random = Math.random, wind = CALM_WIND) {
     const recipe = RECIPES[kind] ?? RECIPES.clouds;
-    const wind = random() < .5 ? -1 : 1;
     const variants = shuffled(Array.from({length: CLOUD_VARIANTS}, (_, i) => i + 1), random);
     // Clouds start evenly spread along their wrap-around path, so at least one
     // is usually in view instead of all drifting off-screen together.
     const cloud = (spec, band, i, count = 1) => ({
         asset: `cloud-${spec.tone}-${variants[i % CLOUD_VARIANTS]}`,
         x: (i + pick(random, [.2, .8])) / count, y: pick(random, band), scale: pick(random, spec.scale),
-        flip: random() < .5, speed: pick(random, spec.speed), opacity: pick(random, spec.opacity),
+        flip: random() < .5, speed: pick(random, spec.speed) * wind.drift, opacity: pick(random, spec.opacity),
     });
     const clouds = [];
     if (recipe.clouds) {
@@ -87,12 +114,12 @@ export function skyLayout(kind, random = Math.random) {
         const bands = recipe.clouds.bands.slice(0, Math.max(count, 1));
         for (let i = 0; i < count; i++) clouds.push(cloud(recipe.clouds, bands[i % bands.length], i, count));
     }
-    if (recipe.wisp && random() < recipe.wisp.chance) clouds.push(cloud(recipe.wisp, recipe.wisp.y, 0));
-    const slant = pick(random, [8, 14]);
+    const wisp = recipe.wisp && random() < recipe.wisp.chance;
+    if (wisp) clouds.push(cloud(recipe.wisp, recipe.wisp.y, 0));
     return {
-        kind, wind, clouds, body: recipe.body ?? null,
+        kind, wind: wind.direction, clouds, body: recipe.body ?? null,
         stars: recipe.stars ? {density: recipe.stars, offset: random(), phase: random() * Math.PI * 2} : null,
-        precip: recipe.precip ? {type: recipe.precip, angle: -wind * slant, phase: random(), sway: pick(random, [4, 10])} : null,
+        precip: recipe.precip ? {type: recipe.precip, angle: -wind.direction * wind.slant, phase: random(), sway: pick(random, [4, 10])} : null,
         events: Boolean(recipe.events),
     };
 }

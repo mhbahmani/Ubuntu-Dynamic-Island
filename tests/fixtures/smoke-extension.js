@@ -936,6 +936,11 @@ export default class Smoke extends UbuntuIsland {
         const openedAt = scene.phase;
         await delay(400);
         assert(scene.phase > openedAt, 'Weather sky time did not advance');
+        // Leaving and returning keeps the arrangement; time keeps following the clock.
+        const arrangement = scene.layout;
+        this._card.selectPage('system'); await delay(200);
+        this._card.selectPage('weather'); await delay(300);
+        assert(scene.layout === arrangement && scene.timer !== 0, 'Weather sky rearranged or stopped on revisit');
         this._settings.set_boolean('disable-animations', true);
         const weatherView = this._card._weatherView;
         assert(weatherView.current.text === '18°' && weatherView.current.accessible_name === '18°C', 'Weather data failed to render');

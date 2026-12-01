@@ -128,7 +128,9 @@ export class WeatherView {
         const unit = this.settings.get_string('weather-units');
         const data = state.data;
         const current = data?.current;
-        this.scene.setCondition(current);
+        // Same place and day, same sky; a new day or location rearranges it.
+        this.scene.setCondition(current, location
+            ? `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)}:${localTime(location.timezone).slice(0, 10)}` : '');
         const place = locationTitle(location, this.settings.get_string('weather-display-name'));
         this.title.text = place.title;
         this.subtitle.text = place.subtitle;

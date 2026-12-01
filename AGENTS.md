@@ -67,10 +67,13 @@ features. This extension runs inside GNOME Shell: blocking it blocks the desktop
 - The Weather tab's realistic sky (`ui/weather-scene.js`, `services/weather-sky.js`)
   only moves, fades, scales or rotates pre-rendered layers from `assets/weather/sky`
   on one timer of at most 12 fps; never draw at runtime or add per-layer timers.
-  Load only the current condition's layers, decoded for the display scale. Each
-  opening draws a new random arrangement, and clear or partly cloudy nights may
-  show a random star glint or meteor (or nothing). Pause when hidden or scrolled
-  away and respect reduced-motion and power-saving settings. Keep collapsed
+  Load only the current condition's layers, decoded for the display scale. The
+  arrangement is seeded by place, day and condition and never reshuffles per
+  visit; drift and rain slant follow the reported wind, never a random direction;
+  time follows the clock so the sky moves on while hidden. Only night events
+  (a star glint, a meteor, or nothing) are random. Pause when hidden or scrolled
+  away (check visibility from layout, not screen position, which is wrong while
+  the island opens) and respect reduced-motion and power-saving settings. Keep collapsed
   weather icons static. Skip per-tick writes that do not change a whole pixel,
   and avoid per-frame layout work.
 - Disconnect signals, release modal grabs, and restore the calendar on disable,

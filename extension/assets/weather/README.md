@@ -12,9 +12,12 @@ density (clouds 1.5×, sun glow and rays 1×, everything else 2×).
 At runtime `ui/weather-scene.js` only moves, fades, scales or rotates these
 images on one timer of at most 12 fps; nothing is drawn in Shell. Each layer is
 decoded for the current display scale, and a condition loads only its own layers.
-Arrangement (cloud shapes, mirroring, sizes, speeds, wind direction, slant) is
-chosen at random each time the tab opens; clear and partly cloudy nights also
-get occasional random star glints or a meteor. See `services/weather-sky.js`.
+The arrangement (cloud shapes, mirroring, sizes and heights) is seeded by the
+place, day and condition, so reopening the tab shows the same sky. Clouds drift
+and rain slants with the reported wind direction and speed, and time follows
+the clock, so the sky has moved on when you come back. Clear and partly cloudy
+nights also get occasional random star glints or a meteor, or nothing.
+See `services/weather-sky.js`.
 
 Regenerate from the repository root with Chrome, Node and Python/Pillow
 (development dependencies only):

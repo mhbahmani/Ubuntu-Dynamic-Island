@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {weatherSceneKind} from '../services/weather-model.js';
 import {ArtLoader} from '../services/art.js';
 import {FRAME_MS, SUBTLE_SECONDS, CLOUD_SIZE, SKY_COLORS, PRECIP, BODY, STARS_SIZE, skyAssets, skyLayout,
-    cloudPose, precipPose, bodyPose, starOpacity, rollEvent, eventDelay, subtleEvent, eventPose} from '../services/weather-sky.js';
+    cloudPose, precipPose, bodyPose, starOpacity, rollEvent, eventDelay, subtleEvent, eventPose, skyWind, seededRandom} from '../services/weather-sky.js';
 import {invalidateBackdrop} from './backdrop.js';
 
 const ASSET_DIR = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('assets/weather/sky');
@@ -73,13 +73,17 @@ class IslandSkyLayout extends Clutter.LayoutManager {
 
 // Realistic sky built from pre-rendered layers (assets/weather/sky). Each tick
 // of one ≤12 fps timer only moves, fades or rotates actors; nothing is drawn
-// at runtime. A new arrangement is drawn whenever the tab becomes visible.
+// at runtime. The arrangement depends only on the place, day, condition and
+// wind, and time follows the clock: leaving the tab and coming back shows the
+// same sky, moved on by the time that passed, as if it kept going.
 // No animation source survives hiding, power saver, reduced motion or destruction.
 export class WeatherScene {
     constructor(settings, {random = Math.random} = {}) {
         this.settings = settings;
         this.random = random;
         this.kind = null;
+        this.arrangement = null;
+        this.epoch = GLib.get_monotonic_time();
         this.phase = 0;
         this.active = false;
         this.dead = false;
@@ -142,28 +146,37 @@ export class WeatherScene {
         if (!node) return true;
         return y + this.actor.allocation.get_height() > adjustment.value && y < adjustment.value + adjustment.page_size;
     }
-    // Opening the tab draws a new arrangement. A repeat call while active
-    // restarts a timer that an earlier check could not start.
+    // Called whenever the island's state changes; a repeat call restarts a
+    // timer that an earlier check could not start.
     setActive(active) {
         if (this.active === active) {
             if (active && !this.timer) this.sync();
             return;
         }
         this.active = active;
-        if (active && this.kind) this.arrange();
         this.sync();
     }
-    setCondition(current) {
+    // `seed` names the place and day, so the arrangement stays the same for
+    // them; the wind sets drift speed, direction and rain slant.
+    setCondition(current, seed = '') {
         const kind = weatherSceneKind(current);
-        if (kind === this.kind) return;
-        this.kind = kind;
-        const [top, bottom] = SKY_COLORS[kind];
-        this.actor.set_style(`background-gradient-direction: vertical; background-gradient-start: ${top}; background-gradient-end: ${bottom};`);
-        this.style();
-        this.load();
+        const wind = skyWind(current);
+        const arrangement = `${kind}|${seed}|${wind.direction}|${wind.slant}|${wind.drift}`;
+        if (arrangement === this.arrangement) return;
+        this.arrangement = arrangement;
+        if (kind !== this.kind) {
+            this.kind = kind;
+            const [top, bottom] = SKY_COLORS[kind];
+            this.actor.set_style(`background-gradient-direction: vertical; background-gradient-start: ${top}; background-gradient-end: ${bottom};`);
+            this.style();
+            this.load();
+        }
+        this.wind = wind;
+        this.seed = seed;
         this.arrange();
         this.sync();
     }
+    clock() { return (GLib.get_monotonic_time() - this.epoch) / 1e6; }
     style() { this.actor.opacity = Math.round(255 * Math.max(0, Math.min(100, this.settings.get_int('surface-opacity'))) / 100); }
     // Loads only this condition's layers, decoded for the current scale.
     load() {
@@ -210,13 +223,22 @@ export class WeatherScene {
         parent.add_child(actor);
         return actor;
     }
-    // Rebuilds the layer actors for a fresh random arrangement. Runs only when
-    // the condition, scale or visibility changes, never per frame.
+    // Rebuilds the layer actors. Runs only when the condition, place, day, wind
+    // or scale changes, never per frame or per visit.
     arrange() {
         this.actor.destroy_all_children();
-        this.layout = skyLayout(this.kind, this.random);
+        const previous = this.layout;
+        this.layout = skyLayout(this.kind, seededRandom(`${this.seed}|${this.kind}`), this.wind);
+        // A new wind speed must not make clouds jump: keep each one where it is.
+        if (previous?.kind === this.kind && previous.clouds.length === this.layout.clouds.length && this.size) {
+            const width = this.size[0] / this.scale;
+            this.layout.clouds.forEach((cloud, i) => {
+                const span = width + CLOUD_SIZE.width * cloud.scale + 40;
+                const travel = cloudPose(previous.clouds[i], this.phase, width, previous.wind).x + CLOUD_SIZE.width * cloud.scale;
+                cloud.x = (((travel - this.layout.wind * cloud.speed * this.phase) / span) % 1 + 1) % 1;
+            });
+        }
         this.layers = {byAsset: new Map()};
-        this.phase = 0;
         this.event = null;
         const {layout} = this;
         if (layout.stars) this.layers.stars = ['stars-a', 'stars-b'].map(name => this.layer(name, STARS_SIZE.width, STARS_SIZE.height));
@@ -297,15 +319,22 @@ export class WeatherScene {
             this.paint();
             return;
         }
-        if (this.layout.events && !this.event)
-            this.event = mode === 'subtle' ? subtleEvent(this.random) : rollEvent(this.random, this.phase + eventDelay(this.random, true));
+        // Time follows the clock, so the sky has moved on since it was last seen.
+        this.phase = this.clock();
+        const started = this.phase;
+        if (this.layout.events && (!this.event || this.phase > this.event.start + this.event.duration)) {
+            if (mode === 'subtle') {
+                this.event = subtleEvent(this.random);
+                if (this.event) this.event.start += started;
+            } else {
+                this.event = rollEvent(this.random, started + eventDelay(this.random, true));
+            }
+        }
         this.paint();
-        const started = GLib.get_monotonic_time();
-        const initial = this.phase;
         this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, FRAME_MS, () => {
             if (!this.actor.mapped || !this.active || !this.inViewport()) { this.timer = 0; return GLib.SOURCE_REMOVE; }
-            const elapsed = (GLib.get_monotonic_time() - started) / 1e6;
-            this.phase = initial + elapsed;
+            this.phase = this.clock();
+            const elapsed = this.phase - started;
             if (mode === 'live' && this.event && this.phase > this.event.start + this.event.duration)
                 this.event = rollEvent(this.random, this.phase + eventDelay(this.random));
             this.paint();

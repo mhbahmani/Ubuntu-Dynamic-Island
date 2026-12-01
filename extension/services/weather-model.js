@@ -80,7 +80,7 @@ export function weatherUrl(provider, location) {
     if (provider === 'met') return 'https://api.met.no/weatherapi/locationforecast/2.0/complete' +
         `?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`; // met.no answers 403 beyond four decimals
     return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
+        '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day' +
         '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
         '&daily=temperature_2m_max,temperature_2m_min&forecast_days=2' +
         `&timezone=${encodeURIComponent(location.timezone)}`;
@@ -112,7 +112,7 @@ export function normalize(provider, body, location, now = Date.now()) {
         const daily = body.daily ?? {};
         const day = (daily.time ?? []).indexOf(today);
         current = {temperature: number(c.temperature_2m), feelsLike: number(c.apparent_temperature),
-            humidity: number(c.relative_humidity_2m), wind: number(c.wind_speed_10m), isDay: dayFlag(c.is_day), condition: condition(c.weather_code),
+            humidity: number(c.relative_humidity_2m), wind: number(c.wind_speed_10m), windFrom: number(c.wind_direction_10m), isDay: dayFlag(c.is_day), condition: condition(c.weather_code),
             high: day < 0 ? null : number(daily.temperature_2m_max?.[day]), low: day < 0 ? null : number(daily.temperature_2m_min?.[day])};
         observedAt = typeof c.time === 'string' ? c.time : null;
         hourly = (body.hourly?.time ?? []).map((time, i) => {
@@ -135,6 +135,7 @@ export function normalize(provider, body, location, now = Date.now()) {
         current = {temperature: number(details.air_temperature), feelsLike: number(details.apparent_air_temperature),
             humidity: number(details.relative_humidity),
             wind: details.wind_speed == null ? null : Math.round(details.wind_speed * 3.6), // m/s to km/h
+            windFrom: number(details.wind_from_direction),
             isDay: metDaylight(symbol), condition: metCondition(symbol), high: null, low: null};
         observedAt = entry?.time ?? null; // UTC with offset; never shown as local time
         hourly = series.filter(point => Number.isFinite(Date.parse(point.time)))
@@ -150,7 +151,7 @@ export function normalize(provider, body, location, now = Date.now()) {
         const days = body.weather ?? [];
         const first = days.find(day => day.date === today);
         current = {temperature: number(c.temp_C), feelsLike: number(c.FeelsLikeC),
-            humidity: number(c.humidity), wind: number(c.windspeedKmph), isDay: wttrDaylight(first, local),
+            humidity: number(c.humidity), wind: number(c.windspeedKmph), windFrom: number(c.winddirDegree), isDay: wttrDaylight(first, local),
             condition: String(c.weatherDesc?.[0]?.value || 'Conditions unavailable').trim().slice(0, 100),
             high: number(first?.maxtempC), low: number(first?.mintempC)};
         // wttr's observation_time is UTC; do not pretend it is the user's local time.

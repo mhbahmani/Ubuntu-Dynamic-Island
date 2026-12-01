@@ -175,6 +175,8 @@ test('forecast carries hourly conditions, today\'s high and low, and the current
     const data = normalize('open-meteo', body, location, now);
     assert.equal(data.current.rain, 70, 'The hour covering now supplies the current chance');
     assert.deepEqual([data.current.high, data.current.low], [16, 7], 'High/low must follow the location date');
+    assert.equal(normalize('open-meteo', {...body, current: {...body.current, wind_direction_10m: 250}}, location, now).current.windFrom, 250);
+    assert.match(weatherUrl('open-meteo', location), /wind_direction_10m/);
     assert.deepEqual(data.hourly.map(h => h.kind), ['clouds-night', 'sun']);
     assert.equal(normalize('open-meteo', open, location, now).current.high, null);
 
