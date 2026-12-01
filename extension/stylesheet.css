@@ -396,32 +396,43 @@
 .ubuntu-island-agent-empty { spacing: 6px; padding: 4px; }
 .ubuntu-island-pill-agents { spacing: 4px; color: #b7c5d7; }
 
-/* A single atmospheric surface; artwork is a background layer behind real text. */
+/* Weather: a realistic sky (ui/weather-scene.js) behind real, fully opaque text. */
 .ubuntu-island-card-weather { padding: 0; spacing: 0; }
 .ubuntu-island-weather-section { spacing: 0; }
 .ubuntu-island-weather-surface { border-radius: 0 0 19px 19px; }
-.ubuntu-island-weather-scene { border-radius: 0 0 19px 19px; background-gradient-direction: vertical; background-gradient-start: #28435b; background-gradient-end: #172630; }
-.weather-sun { background-gradient-start: #4a3e35; background-gradient-end: #272b32; }
-.weather-clouds { background-gradient-start: #344e66; background-gradient-end: #1b2b3b; }
-.weather-rain { background-gradient-start: #263d55; background-gradient-end: #14202e; }
-.weather-snow { background-gradient-start: #3b526a; background-gradient-end: #253545; }
-.weather-night { background-gradient-start: #252c4d; background-gradient-end: #131a2b; }
-.ubuntu-island-weather-content { padding: 10px 16px 14px; spacing: 1px; }
-.ubuntu-island-weather-heading { spacing: 8px; }
-.ubuntu-island-weather-location { color: #f2f5fc; font-size: 11pt; font-weight: 600; }
-.ubuntu-island-weather-temperature { color: #ffffff; font-size: 32pt; font-weight: 300; font-feature-settings: "tnum"; }
-.ubuntu-island-weather-condition { color: #ffffff; font-size: 10pt; font-weight: 500; }
-.ubuntu-island-weather-secondary { color: #ced9e8; font-size: 9pt; }
-.ubuntu-island-weather-eyebrow { color: #c5d5e5; font-size: 8pt; letter-spacing: 1px; font-weight: 600; }
-.ubuntu-island-weather-divider { height: 1px; margin: 2px 0; background-color: rgba(220,235,255,0.17); }
-.ubuntu-island-weather-forecast { padding: 1px 0; spacing: 8px; }
-.ubuntu-island-weather-hour { spacing: 2px; }
-.ubuntu-island-weather-hour-temp { color: #ffffff; font-size: 11pt; font-weight: 600; font-feature-settings: "tnum"; }
-.ubuntu-island-weather-rain { color: #a9d8fa; font-size: 8pt; }
-.ubuntu-island-weather-credit { color: #b9c9db; font-size: 8pt; margin-top: 0; }
-.ubuntu-island-weather-action { padding: 5px; border-radius: 6px; color: #e1eaf5; }
-.ubuntu-island-weather-action:hover, .ubuntu-island-weather-action:focus { background-color: rgba(255,255,255,0.13); color: #ffffff; }
-.ubuntu-island-weather-action:disabled { color: #7e90a5; }
+.ubuntu-island-weather-scene { border-radius: 0 0 19px 19px; background-gradient-direction: vertical; background-gradient-start: #2463a6; background-gradient-end: #6fa3d6; }
+/* Light shade at the top and bottom keeps white text readable on bright skies. */
+.ubuntu-island-weather-scrim-top { background-gradient-direction: vertical; background-gradient-start: rgba(0,0,0,0.22); background-gradient-end: rgba(0,0,0,0); }
+.ubuntu-island-weather-scrim-bottom { background-gradient-direction: vertical; background-gradient-start: rgba(0,0,0,0); background-gradient-end: rgba(0,0,0,0.32); }
+.ubuntu-island-weather-content { padding: 10px 16px 12px; spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+.ubuntu-island-weather-heading { spacing: 6px; }
+.ubuntu-island-weather-pin { color: #e4ecf6; }
+.ubuntu-island-weather-location { color: #ffffff; font-size: 11pt; font-weight: 600; }
+.ubuntu-island-weather-place { color: #dbe4f0; font-size: 9pt; }
+.ubuntu-island-weather-hero { spacing: 14px; }
+.ubuntu-island-weather-temperature { color: #ffffff; font-size: 36pt; font-weight: 300; font-feature-settings: "tnum"; }
+.ubuntu-island-weather-summary { spacing: 1px; }
+.ubuntu-island-weather-condition { color: #ffffff; font-size: 10.5pt; font-weight: 600; }
+.ubuntu-island-weather-secondary { color: #eef3fa; font-size: 9pt; }
+.ubuntu-island-weather-stats { spacing: 12px; }
+.ubuntu-island-weather-stat { spacing: 4px; }
+.ubuntu-island-weather-glyph { color: #e4ecf6; }
+.ubuntu-island-weather-choose { margin-top: 6px; padding: 4px 12px; border-radius: 99px; color: #ffffff; font-size: 9pt; font-weight: 600; background-color: rgba(255,255,255,0.18); }
+.ubuntu-island-weather-choose:hover, .ubuntu-island-weather-choose:focus { background-color: rgba(255,255,255,0.28); }
+.ubuntu-island-weather-choose:focus { box-shadow: inset 0 0 0 1px #ffffff; }
+.ubuntu-island-weather-divider { height: 1px; margin: 3px 0; background-color: rgba(235,242,255,0.22); }
+.ubuntu-island-weather-forecast { padding: 1px 0; spacing: 4px; }
+.ubuntu-island-weather-hour { spacing: 1px; }
+.ubuntu-island-weather-hour-time { color: #eef3fa; font-size: 8.5pt; font-weight: 500; }
+.ubuntu-island-weather-hour-temp { color: #ffffff; font-size: 10.5pt; font-weight: 600; font-feature-settings: "tnum"; }
+.ubuntu-island-weather-rain { spacing: 2px; }
+.ubuntu-island-weather-rain-glyph { color: #cfe8ff; }
+.ubuntu-island-weather-rain-text { color: #cfe8ff; font-size: 8pt; font-feature-settings: "tnum"; }
+.ubuntu-island-weather-footer { spacing: 8px; padding-top: 2px; }
+.ubuntu-island-weather-credit { color: #eef3fa; font-size: 8pt; }
+.ubuntu-island-weather-action { padding: 5px; border-radius: 6px; color: #eef3fa; }
+.ubuntu-island-weather-action:hover, .ubuntu-island-weather-action:focus { background-color: rgba(255,255,255,0.16); color: #ffffff; }
+.ubuntu-island-weather-action:disabled { color: rgba(238,243,250,0.45); }
 
 .ubuntu-island-pill-transfers { spacing: 8px; }
 .ubuntu-island-pill-rate { font-size: 0.9em; color: #d1d4dd; font-feature-settings: "tnum"; }
@@ -435,10 +446,6 @@
 .ubuntu-island-pill .ubuntu-island-pill-upload { color: #41e58a; }
 .ubuntu-island-pill .ubuntu-island-pill-weather { color: #efca7a; }
 .ubuntu-island-pill .ubuntu-island-pill-music { color: #c2b5ed; }
-
-.ubuntu-island-weather-hero { spacing: 12px; }
-.ubuntu-island-weather-summary { width: 115px; spacing: 3px; }
-.ubuntu-island-weather-footer { spacing: 8px; }
 
 /* Commute: a compact estimate, inline endpoints and quiet provenance. */
 .ubuntu-island-card-commute { padding: 0; }

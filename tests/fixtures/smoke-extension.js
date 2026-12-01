@@ -864,9 +864,11 @@ export default class Smoke extends UbuntuIsland {
         this._weather.http.get = async () => {
             weatherRequests++;
             return {current: {temperature_2m: 18, apparent_temperature: 16,
-                relative_humidity_2m: 42, wind_speed_10m: 12, weather_code: 2}, hourly: {
+                relative_humidity_2m: 42, wind_speed_10m: 12, weather_code: 2, is_day: 1}, hourly: {
                     time: [1, 2, 3, 4].map(i => localTime('Asia/Tehran', Date.now() + i * 3600000)),
-                    temperature_2m: [17, 16, 15, 14], precipitation_probability: [0, 20, 40, 60]}};
+                    temperature_2m: [17, 16, 15, 14], precipitation_probability: [0, 20, 40, 60],
+                    weather_code: [2, 2, 61, 61], is_day: [1, 1, 0, 0]},
+                daily: {time: [localTime('Asia/Tehran').slice(0, 10)], temperature_2m_max: [21], temperature_2m_min: [9]}};
         };
         this._settings.set_string('weather-location', JSON.stringify({name: 'Tehran, Iran',
             latitude: 35.6892, longitude: 51.389, timezone: 'Asia/Tehran'}));
@@ -891,10 +893,13 @@ export default class Smoke extends UbuntuIsland {
         this._settings.set_boolean('disable-animations', false);
         this._settings.set_string('weather-motion', 'live');
         await delay(200);
-        assert(scene.ready && scene.sprite.width > 0 && scene.image.get_content(), 'Weather atlas failed to load or allocate');
-        const [hasSize, atlasWidth, atlasHeight] = scene.image.get_content().get_preferred_size();
-        assert(hasSize && atlasWidth === 1536 && atlasHeight === 1152,
-            `Weather atlas was cropped: ${atlasWidth} × ${atlasHeight}`);
+        assert(scene.kind === 'clouds' && scene.ready, `Weather sky layers failed to load: ${scene.kind} ${[...scene.contents.keys()]}`);
+        const cloudLayer = scene.layers.clouds[0];
+        assert(cloudLayer?.get_content() && cloudLayer.width > 0, 'Weather cloud layer missing');
+        const [hasSize, cloudWidth, cloudHeight] = cloudLayer.get_content().get_preferred_size();
+        const expectedCloud = Math.round(420 * Math.min(scene.scale, 1.5));
+        assert(hasSize && cloudWidth === expectedCloud && Math.abs(cloudWidth / cloudHeight - 420 / 170) < 0.02,
+            `Weather cloud layer was cropped or decoded at the wrong size: ${cloudWidth} × ${cloudHeight}`);
         assert(scene.timer !== 0, `Visible live weather has no animation timer: active=${scene.active} mapped=${scene.actor.mapped} viewport=${scene.inViewport()} animations=${scene.stSettings.enable_animations} locked=${Main.sessionMode.isLocked} power=${scene.power?.get_cached_property('ActiveProfile')?.deep_unpack()}`);
         scene.isPowerSaving = () => true;
         scene.sync();
@@ -906,13 +911,14 @@ export default class Smoke extends UbuntuIsland {
         await delay(4300);
         assert(scene.timer === 0, 'Subtle weather did not settle');
         assert(scene.phase >= 4, 'Weather animation did not advance');
-        console.log(`[Island Smoke] Weather frame: ${paintCount} frames, mean ${Math.round(paintTotalUs / paintCount)} us, max ${paintMaxUs} us (texture frame selection only)`);
+        console.log(`[Island Smoke] Weather frame: ${paintCount} frames, mean ${Math.round(paintTotalUs / paintCount)} us, max ${paintMaxUs} us (layer translations only)`);
         this._settings.set_string('weather-motion', 'live');
         this._settings.set_boolean('disable-animations', true);
         assert(scene.timer === 0, 'Reduced motion retained weather timer');
         this._settings.set_boolean('disable-animations', false);
         const scrollSpace = new St.Widget({height: 600});
-        this._card._weatherView.hours[0].get_parent().get_parent().add_child(scrollSpace);
+        // The sky fills the whole surface, so scroll the surface itself out of view.
+        this._card._weatherView.surface.get_parent().add_child(scrollSpace);
         await delay(100);
         scene.adjustment.value = scene.adjustment.upper - scene.adjustment.page_size;
         await delay(200);
@@ -922,7 +928,14 @@ export default class Smoke extends UbuntuIsland {
         assert(scene.timer !== 0, 'Scrolling back did not resume live weather');
         scrollSpace.destroy();
         this._settings.set_boolean('disable-animations', true);
-        assert(this._card._weatherView.current.text.includes('18°C'), 'Weather data failed to render');
+        const weatherView = this._card._weatherView;
+        assert(weatherView.current.text === '18°' && weatherView.current.accessible_name === '18°C', 'Weather data failed to render');
+        assert(weatherView.feels.text.includes('H 21° L 9°'), `Weather high/low missing: ${weatherView.feels.text}`);
+        assert(weatherView.hours[0]._time.text === 'Now' && weatherView.hours[3]._icon.gicon, 'Weather hourly icons missing');
+        this._settings.set_string('weather-display-name', 'Home');
+        assert(weatherView.title.text === 'Home' && !weatherView.subtitle.visible, 'Weather display name was not shown');
+        this._settings.set_string('weather-display-name', '');
+        assert(weatherView.title.text === 'Tehran' && weatherView.subtitle.text === 'Iran', 'Weather place name was not split');
         await this._capture('weather');
         const credit = this._card._weatherView.source;
         const creditBottom = credit.get_transformed_position()[1] + credit.get_transformed_size()[1];
@@ -933,7 +946,7 @@ export default class Smoke extends UbuntuIsland {
         await this._capture('weather-narrow');
         this._settings.set_int('expanded-width', 440);
         this._settings.set_string('weather-units', 'fahrenheit');
-        assert(this._card._weatherView.current.text.includes('64°F'), 'Weather units did not update live');
+        assert(this._card._weatherView.current.accessible_name === '64°F', 'Weather units did not update live');
         this._settings.set_string('weather-units', 'celsius');
         let routeCalls = 0;
         this._commute.controller.keys = async () => ({});

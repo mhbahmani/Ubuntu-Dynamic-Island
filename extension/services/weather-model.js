@@ -11,9 +11,37 @@ export function parseLocation(value) {
         if (!p || number(p.latitude) === null || number(p.longitude) === null ||
             Math.abs(p.latitude) > 90 || Math.abs(p.longitude) > 180 || !p.timezone) return null;
         new Intl.DateTimeFormat('en', {timeZone: p.timezone}).format();
+        const place = String(p.name ?? '').trim().slice(0, 100);
         return {latitude: Number(p.latitude), longitude: Number(p.longitude),
-            timezone: String(p.timezone), name: String(p.name || `${p.latitude}, ${p.longitude}`).slice(0, 100)};
+            timezone: String(p.timezone), name: place || `${p.latitude}, ${p.longitude}`, place};
     } catch { return null; }
+}
+export function formatCoordinates(latitude, longitude) {
+    const part = (value, positive, negative) => `${Math.abs(value).toFixed(4)}° ${value < 0 ? negative : positive}`;
+    return `${part(latitude, 'N', 'S')}, ${part(longitude, 'E', 'W')}`;
+}
+// Header text: the user's display name, else the searched place ("Tehran"
+// with "Tehran Province, Iran" muted), else rounded coordinates.
+export function locationTitle(location, displayName = '') {
+    if (!location) return {title: 'Choose a location', subtitle: '', description: 'No weather location selected'};
+    const own = String(displayName ?? '').trim().slice(0, 60);
+    const coordinates = formatCoordinates(location.latitude, location.longitude);
+    if (own) return {title: own, subtitle: '', description: `${own}, ${location.place || coordinates}`};
+    if (location.place) {
+        const [first, ...rest] = location.place.split(',').map(part => part.trim()).filter(Boolean);
+        return {title: first, subtitle: rest.join(', '), description: location.place};
+    }
+    return {title: coordinates, subtitle: '', description: coordinates};
+}
+// Search results repeat the city as its province ("Tehran, Tehran, Iran").
+export function placeName(...parts) {
+    const seen = new Set();
+    return parts.map(part => String(part ?? '').trim()).filter(part => {
+        const key = part.toLowerCase();
+        if (!part || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).join(', ');
 }
 export function localTime(timezone, now = Date.now()) {
     const parts = new Intl.DateTimeFormat('en-CA', {timeZone: timezone, year: 'numeric',
@@ -53,19 +81,46 @@ export function weatherUrl(provider, location) {
         `?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`; // met.no answers 403 beyond four decimals
     return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
         '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
-        '&hourly=temperature_2m,precipitation_probability&forecast_days=2' +
+        '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
+        '&daily=temperature_2m_max,temperature_2m_min&forecast_days=2' +
         `&timezone=${encodeURIComponent(location.timezone)}`;
 }
+const dayFlag = value => value === 0 ? false : value === 1 ? true : null;
+// wttr.in gives sunrise/sunset as "06:21 AM"; minutes after midnight or null.
+function clockMinutes(text) {
+    const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(text ?? '').trim());
+    if (!match) return null;
+    const hour = Number(match[1]) % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0);
+    return hour * 60 + Number(match[2]);
+}
+function wttrDaylight(day, time) {
+    const astronomy = day?.astronomy?.[0];
+    const rise = clockMinutes(astronomy?.sunrise), set = clockMinutes(astronomy?.sunset);
+    if (rise === null || set === null || !time) return null;
+    const minutes = Number(time.slice(11, 13)) * 60 + Number(time.slice(14, 16));
+    return minutes >= rise && minutes < set;
+}
+const metSymbol = point => point?.data?.next_1_hours?.summary?.symbol_code ?? point?.data?.next_6_hours?.summary?.symbol_code ?? '';
+const metDaylight = symbol => /_day$/.test(symbol) ? true : /_night$/.test(symbol) ? false : null;
+
 export function normalize(provider, body, location, now = Date.now()) {
     let current, hourly, observedAt;
+    const local = localTime(location.timezone, now);
+    const today = local.slice(0, 10);
     if (provider === 'open-meteo') {
         const c = body.current ?? {};
+        const daily = body.daily ?? {};
+        const day = (daily.time ?? []).indexOf(today);
         current = {temperature: number(c.temperature_2m), feelsLike: number(c.apparent_temperature),
-            humidity: number(c.relative_humidity_2m), wind: number(c.wind_speed_10m), isDay: c.is_day === 0 ? false : c.is_day === 1 ? true : null, condition: condition(c.weather_code)};
+            humidity: number(c.relative_humidity_2m), wind: number(c.wind_speed_10m), isDay: dayFlag(c.is_day), condition: condition(c.weather_code),
+            high: day < 0 ? null : number(daily.temperature_2m_max?.[day]), low: day < 0 ? null : number(daily.temperature_2m_min?.[day])};
         observedAt = typeof c.time === 'string' ? c.time : null;
-        hourly = (body.hourly?.time ?? []).map((time, i) => ({time,
-            temperature: number(body.hourly.temperature_2m?.[i]),
-            rain: number(body.hourly.precipitation_probability?.[i])}));
+        hourly = (body.hourly?.time ?? []).map((time, i) => {
+            const code = number(body.hourly.weather_code?.[i]);
+            return {time, temperature: number(body.hourly.temperature_2m?.[i]),
+                rain: number(body.hourly.precipitation_probability?.[i]),
+                kind: code === null ? null : weatherSceneKind({condition: condition(code), isDay: dayFlag(body.hourly.is_day?.[i])})};
+        });
     } else if (provider === 'met') {
         // met.no is forecast-only: the entry covering now stands in for current conditions.
         const series = body.properties?.timeseries ?? [];
@@ -75,35 +130,51 @@ export function normalize(provider, body, location, now = Date.now()) {
             entry = point;
         }
         const details = entry?.data?.instant?.details ?? {};
-        const symbol = entry?.data?.next_1_hours?.summary?.symbol_code
-            ?? entry?.data?.next_6_hours?.summary?.symbol_code ?? '';
+        const symbol = metSymbol(entry);
+        // No daily summary: a high/low from the remaining hours would be misleading.
         current = {temperature: number(details.air_temperature), feelsLike: number(details.apparent_air_temperature),
             humidity: number(details.relative_humidity),
             wind: details.wind_speed == null ? null : Math.round(details.wind_speed * 3.6), // m/s to km/h
-            isDay: /_day$/.test(symbol) ? true : /_night$/.test(symbol) ? false : null,
-            condition: metCondition(symbol)};
+            isDay: metDaylight(symbol), condition: metCondition(symbol), high: null, low: null};
         observedAt = entry?.time ?? null; // UTC with offset; never shown as local time
         hourly = series.filter(point => Number.isFinite(Date.parse(point.time)))
-            .map(point => ({time: localTime(location.timezone, Date.parse(point.time)),
-                temperature: number(point.data?.instant?.details?.air_temperature), rain: null}));
+            .map(point => {
+                const pointSymbol = metSymbol(point);
+                return {time: localTime(location.timezone, Date.parse(point.time)),
+                    temperature: number(point.data?.instant?.details?.air_temperature),
+                    rain: number(point.data?.next_1_hours?.details?.probability_of_precipitation),
+                    kind: pointSymbol ? weatherSceneKind({condition: metCondition(pointSymbol), isDay: metDaylight(pointSymbol)}) : null};
+            });
     } else {
         const c = body.current_condition?.[0] ?? {};
+        const days = body.weather ?? [];
+        const first = days.find(day => day.date === today);
         current = {temperature: number(c.temp_C), feelsLike: number(c.FeelsLikeC),
-            humidity: number(c.humidity), wind: number(c.windspeedKmph),
-            condition: String(c.weatherDesc?.[0]?.value || 'Conditions unavailable').trim().slice(0, 100)};
+            humidity: number(c.humidity), wind: number(c.windspeedKmph), isDay: wttrDaylight(first, local),
+            condition: String(c.weatherDesc?.[0]?.value || 'Conditions unavailable').trim().slice(0, 100),
+            high: number(first?.maxtempC), low: number(first?.mintempC)};
         // wttr's observation_time is UTC; do not pretend it is the user's local time.
         observedAt = c.observation_time ? `${String(c.observation_time).slice(0, 30)} UTC` : null;
-        hourly = (body.weather ?? []).flatMap(day => (day.hourly ?? []).map(h => ({
-            time: `${day.date}T${String(Math.floor(Number(h.time) / 100)).padStart(2, '0')}:00`,
-            temperature: number(h.tempC), rain: number(h.chanceofrain),
-        })));
+        hourly = days.flatMap(day => (day.hourly ?? []).map(h => {
+            const time = `${day.date}T${String(Math.floor(Number(h.time) / 100)).padStart(2, '0')}:00`;
+            const text = String(h.weatherDesc?.[0]?.value ?? '').trim();
+            return {time, temperature: number(h.tempC), rain: number(h.chanceofrain),
+                kind: text ? weatherSceneKind({condition: text, isDay: wttrDaylight(day, time)}) : null};
+        }));
     }
     if (current.temperature === null || Math.abs(current.temperature) > 100)
         throw new Error('Invalid weather response');
-    const local = localTime(location.timezone, now);
-    hourly = hourly.filter(h => typeof h.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(h.time) &&
-        h.time >= local && h.temperature !== null).slice(0, 24);
+    hourly = hourly.filter(h => typeof h.time === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(h.time) && h.temperature !== null)
+        .sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
+    // The forecast step covering now supplies the current chance of precipitation.
+    const covering = hourly.filter(h => h.time <= local).pop();
+    current.rain = covering?.rain ?? null;
+    hourly = hourly.filter(h => h.time >= local).slice(0, 24);
     return {provider, updatedAt: now, observedAt, current, hourly};
+}
+// Compact display form ("13°"); the full form stays in accessible names.
+export function shortTemperature(value, unit = 'celsius') {
+    return value === null || value === undefined ? '—' : `${Math.round(unit === 'fahrenheit' ? value * 9 / 5 + 32 : value)}°`;
 }
 export function temperature(value, unit = 'celsius') {
     return value === null || value === undefined ? '—' : `${Math.round(unit === 'fahrenheit' ? value * 9 / 5 + 32 : value)}°${unit === 'fahrenheit' ? 'F' : 'C'}`;

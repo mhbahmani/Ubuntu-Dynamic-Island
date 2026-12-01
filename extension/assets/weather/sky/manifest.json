@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "assets": {
+    "cloud-light-1": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-light-2": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-light-3": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-light-4": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-dark-1": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-dark-2": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-dark-3": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-dark-4": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-night-1": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-night-2": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-night-3": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "cloud-night-4": {
+      "width": 420,
+      "height": 170,
+      "density": 1.5
+    },
+    "rain-far": {
+      "width": 140,
+      "height": 220,
+      "density": 2,
+      "tile": true
+    },
+    "rain-near": {
+      "width": 190,
+      "height": 280,
+      "density": 2,
+      "tile": true
+    },
+    "snow-far": {
+      "width": 160,
+      "height": 160,
+      "density": 2,
+      "tile": true
+    },
+    "snow-near": {
+      "width": 220,
+      "height": 220,
+      "density": 2,
+      "tile": true
+    },
+    "stars-a": {
+      "width": 640,
+      "height": 240,
+      "density": 2
+    },
+    "stars-b": {
+      "width": 640,
+      "height": 240,
+      "density": 2
+    },
+    "sun-core": {
+      "width": 110,
+      "height": 110,
+      "density": 2
+    },
+    "sun-glow": {
+      "width": 240,
+      "height": 240,
+      "density": 1
+    },
+    "sun-rays": {
+      "width": 320,
+      "height": 320,
+      "density": 1
+    },
+    "moon": {
+      "width": 120,
+      "height": 120,
+      "density": 2
+    },
+    "glint": {
+      "width": 64,
+      "height": 64,
+      "density": 2
+    },
+    "meteor": {
+      "width": 200,
+      "height": 14,
+      "density": 2
+    }
+  }
+}

@@ -64,9 +64,15 @@ features. This extension runs inside GNOME Shell: blocking it blocks the desktop
   requests, not the lifetime of an otherwise idle change subscription.
 - Commute defaults to a 15-minute refresh with a 10-minute minimum. Refresh only
   while its tab or enabled notch indicator is visible; reuse fresh cached data.
-- Weather motion uses premade assets, at most 12 fps and one selected atlas.
-  Pause when hidden and respect reduced-motion and power-saving settings. Keep
-  collapsed weather icons static. Avoid per-frame allocation and layout work.
+- The Weather tab's realistic sky (`ui/weather-scene.js`, `services/weather-sky.js`)
+  only moves, fades, scales or rotates pre-rendered layers from `assets/weather/sky`
+  on one timer of at most 12 fps; never draw at runtime or add per-layer timers.
+  Load only the current condition's layers, decoded for the display scale. Each
+  opening draws a new random arrangement, and clear or partly cloudy nights may
+  show a random star glint or meteor (or nothing). Pause when hidden or scrolled
+  away and respect reduced-motion and power-saving settings. Keep collapsed
+  weather icons static. Skip per-tick writes that do not change a whole pixel,
+  and avoid per-frame layout work.
 - Disconnect signals, release modal grabs, and restore the calendar on disable,
   including partial enable failures. Test repeated enable/disable and hidden states.
 - Performance budgets are targets, not measured guarantees. Report what was

@@ -226,6 +226,7 @@
     <key name="preferences-page" type="s"><default>'appearance'</default><summary>Requested settings page</summary></key>
     <key name="enable-weather" type="b"><default>false</default><summary>Enable Weather</summary></key>
     <key name="weather-location" type="s"><default>''</default><summary>Confirmed weather location as JSON</summary></key>
+    <key name="weather-display-name" type="s"><default>''</default><summary>Optional name shown for the weather location</summary><description>Shown in the Weather tab instead of the city name or coordinates. Requests always use the saved coordinates.</description></key>
     <key name="weather-units" type="s"><default>'celsius'</default><choices><choice value="celsius"/><choice value="fahrenheit"/></choices><summary>Temperature units</summary></key>
     <key name="weather-provider" type="s"><default>'open-meteo'</default><choices><choice value="open-meteo"/><choice value="met"/><choice value="wttr"/></choices><summary>Preferred weather source with automatic fallback</summary></key>
     <key name="weather-motion" type="s"><default>'subtle'</default><choices><choice value="off"/><choice value="subtle"/><choice value="live"/></choices><summary>Weather scene motion</summary></key>

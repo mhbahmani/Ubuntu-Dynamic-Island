@@ -1,40 +1,98 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
-import {weatherSceneKind} from '../services/weather-model.js';
-import {ArtLoader} from '../services/art.js';
+import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {weatherSceneKind} from '../services/weather-model.js';
+import {ArtLoader} from '../services/art.js';
+import {FRAME_MS, SUBTLE_SECONDS, CLOUD_SIZE, SKY_COLORS, PRECIP, BODY, STARS_SIZE, skyAssets, skyLayout,
+    cloudPose, precipPose, bodyPose, starOpacity, rollEvent, eventDelay, subtleEvent, eventPose} from '../services/weather-sky.js';
 import {invalidateBackdrop} from './backdrop.js';
 
-// The scene is a tonal layer over the island tint, not a second opaque
-// panel, so the frosted backdrop stays visible through the weather face.
-const SCENE_TINT = 0.7;
+const ASSET_DIR = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path('assets/weather/sky');
+// Logical size and rendered density of each layer; see assets/weather/sky/manifest.json.
+const ASSETS = {
+    'sun-core': [110, 110, 2], 'sun-glow': [240, 240, 1], 'sun-rays': [320, 320, 1], moon: [120, 120, 2],
+    'stars-a': [STARS_SIZE.width, STARS_SIZE.height, 2], 'stars-b': [STARS_SIZE.width, STARS_SIZE.height, 2],
+    glint: [64, 64, 2], meteor: [200, 14, 2],
+    'rain-far': [140, 220, 2], 'rain-near': [190, 280, 2], 'snow-far': [160, 160, 2], 'snow-near': [220, 220, 2],
+};
+const assetSize = name => ASSETS[name] ?? [CLOUD_SIZE.width, CLOUD_SIZE.height, 1.5];
+const PRECIP_MARGIN = {x: 70, y: 90};
 
-// Pre-rendered, licensed animation atlas. One selected texture; no runtime drawing.
+// Per-tick writes skip values that have not visibly changed, so a slow cloud
+// or a hidden effect costs nothing until it moves a whole pixel.
+function move(actor, x, y) {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (actor._x === x && actor._y === y) return false;
+    actor._x = x;
+    actor._y = y;
+    actor.set_translation(x, y, 0);
+    return true;
+}
+function fade(actor, value) {
+    value = Math.round(value);
+    if (actor._o === value) return false;
+    actor._o = value;
+    actor.opacity = value;
+    return true;
+}
+function turn(actor, degrees) {
+    degrees = Math.round(degrees * 4) / 4;
+    if (actor._r === degrees) return false;
+    actor._r = degrees;
+    actor.rotation_angle_z = degrees;
+    return true;
+}
+function grow(actor, scale) {
+    scale = Math.round(scale * 500) / 500;
+    if (actor._s === scale) return false;
+    actor._s = scale;
+    actor.set_scale(scale, scale);
+    return true;
+}
+
+// Layers are positioned with translations only, and never ask for space: the
+// sky always takes the surface's size, however far a cloud drifts outside it.
+const SkyLayout = GObject.registerClass(
+class IslandSkyLayout extends Clutter.LayoutManager {
+    vfunc_get_preferred_width() { return [0, 0]; }
+    vfunc_get_preferred_height() { return [0, 0]; }
+    vfunc_allocate(container) {
+        const box = new Clutter.ActorBox();
+        for (const child of container.get_children()) {
+            const [,, width, height] = child.get_preferred_size();
+            box.x2 = Math.max(0, width);
+            box.y2 = Math.max(0, height);
+            child.allocate(box);
+        }
+    }
+});
+
+// Realistic sky built from pre-rendered layers (assets/weather/sky). Each tick
+// of one ≤12 fps timer only moves, fades or rotates actors; nothing is drawn
+// at runtime. A new arrangement is drawn whenever the tab becomes visible.
 // No animation source survives hiding, power saver, reduced motion or destruction.
 export class WeatherScene {
-    constructor(settings) {
+    constructor(settings, {random = Math.random} = {}) {
         this.settings = settings;
-        this.kind = 'clouds';
+        this.random = random;
+        this.kind = null;
         this.phase = 0;
         this.active = false;
         this.dead = false;
         this.timer = 0;
         this.frames = 0;
-        this.actor = new St.Widget({style_class: 'ubuntu-island-weather-scene weather-clouds',
-            layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
-        this.sprite = new Clutter.Actor({width: 128, height: 128, clip_to_allocation: true,
-            x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.START});
+        this.event = null;
+        this.contents = new Map();
+        this.loaders = new Map();
+        this.actor = new St.Widget({style_class: 'ubuntu-island-weather-scene', layout_manager: new SkyLayout(),
+            x_expand: true, y_expand: true, clip_to_allocation: true, reactive: false});
         this.theme = St.ThemeContext.get_for_stage(global.stage);
-        const sizeArtwork = () => { const size = 128 * this.theme.scale_factor; this.sprite.set_size(size, size); this.sprite.translation_y = 10 * this.theme.scale_factor; };
-        this.themeId = this.theme.connect('notify::scale-factor', sizeArtwork);
-        sizeArtwork();
-        this.image = new Clutter.Actor({reactive: false});
-        this.sprite.add_child(this.image);
-        this.actor.add_child(this.sprite);
-        this.loader = new ArtLoader();
-        this.sprite.connect('notify::allocation', () => this.paint());
+        this.themeId = this.theme.connect('notify::scale-factor', () => this.reload());
+        this.actor.connect('notify::allocation', () => this.resize());
         this.actor.connect('notify::mapped', () => this.sync());
         this.actor.connect('destroy', () => this.destroy());
         this.opacityId = settings.connect('changed::surface-opacity', () => this.style());
@@ -55,7 +113,10 @@ export class WeatherScene {
                     this.sync();
                 } catch { /* Optional desktop service. */ }
             });
+        this.setCondition(null);
     }
+    get scale() { return this.theme.scale_factor; }
+    get ready() { return this.needed?.every(name => this.contents.has(name)) ?? false; }
     setViewport(viewport) {
         this.viewport = viewport;
         viewport.connect('destroy', () => { this.viewport = null; this.adjustment = null; this.scrollId = 0; this.setActive(false); });
@@ -71,76 +132,226 @@ export class WeatherScene {
     }
     inViewport() {
         if (!this.viewport) return true;
-        const y = this.sprite.get_transformed_position()[1];
+        const y = this.actor.get_transformed_position()[1];
         const top = this.viewport.get_transformed_position()[1];
-        return y + this.sprite.get_transformed_size()[1] > top &&
+        return y + this.actor.get_transformed_size()[1] > top &&
             y < top + this.viewport.get_transformed_size()[1];
     }
-    setActive(active) { if (this.active !== active) { this.active = active; this.sync(); } }
+    // Opening the tab draws a new arrangement, so each visit looks different.
+    setActive(active) {
+        if (this.active === active) return;
+        this.active = active;
+        if (active && this.kind) this.arrange();
+        this.sync();
+    }
     setCondition(current) {
         const kind = weatherSceneKind(current);
-        if (kind !== this.loadedKind) {
-            this.kind = kind;
-            this.loadedKind = kind;
-            this.phase = 0;
-            this.ready = false;
-            this.image.set_content(null);
-            this.actor.set_style_class_name(`ubuntu-island-weather-scene weather-${kind}`);
-            this.style();
-            const file = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().resolve_relative_path(`assets/weather/${kind}.png`);
-            this.loader.load(file.get_uri(), 1536, content => {
-                if (this.dead) return;
-                this.ready = Boolean(content);
-                this.image.set_content(content);
-                this.paint();
+        if (kind === this.kind) return;
+        this.kind = kind;
+        const [top, bottom] = SKY_COLORS[kind];
+        this.actor.set_style(`background-gradient-direction: vertical; background-gradient-start: ${top}; background-gradient-end: ${bottom};`);
+        this.style();
+        this.load();
+        this.arrange();
+        this.sync();
+    }
+    style() { this.actor.opacity = Math.round(255 * Math.max(0, Math.min(100, this.settings.get_int('surface-opacity'))) / 100); }
+    // Loads only this condition's layers, decoded for the current scale.
+    load() {
+        this.needed = skyAssets(this.kind);
+        for (const [name, loader] of this.loaders) {
+            if (this.needed.includes(name)) continue;
+            loader.destroy();
+            this.loaders.delete(name);
+            this.contents.delete(name);
+        }
+        for (const name of this.needed) {
+            if (this.loaders.has(name)) continue;
+            const loader = new ArtLoader();
+            this.loaders.set(name, loader);
+            const [width, height, density] = assetSize(name);
+            const size = Math.round(Math.max(width, height) * Math.min(this.scale, density));
+            loader.load(ASSET_DIR.get_child(`${name}.png`).get_uri(), size, content => {
+                if (this.dead || !content) return;
+                this.contents.set(name, content);
+                for (const actor of this.layers?.byAsset.get(name) ?? []) actor.set_content(content);
+                invalidateBackdrop(this.actor);
                 this.sync();
             }, {cover: false});
-            this.sync();
         }
     }
-    style() {
-        const colors = {sun: ['74,62,53', '39,43,50'], clouds: ['52,78,102', '27,43,59'],
-            rain: ['38,61,85', '20,32,46'], snow: ['59,82,106', '37,53,69'], night: ['37,44,77', '19,26,43'],
-            'clouds-night': ['32,42,67', '17,24,40'], 'rain-night': ['27,37,58', '13,21,35'],
-            'snow-night': ['39,49,74', '22,31,49']}[this.kind];
-        const alpha = this.settings.get_int('surface-opacity') / 100;
-        const tint = Math.round(SCENE_TINT * alpha * 1000) / 1000;
-        this.actor.set_style(`background-gradient-start: rgba(${colors[0]},${tint}); background-gradient-end: rgba(${colors[1]},${tint});`);
-        this.sprite.opacity = Math.round(220 * alpha);
+    reload() {
+        for (const loader of this.loaders.values()) loader.destroy();
+        this.loaders.clear();
+        this.contents.clear();
+        if (this.kind) { this.load(); this.arrange(); }
+    }
+    layer(name, width, height, parent = this.actor) {
+        const actor = new Clutter.Actor({width: width * this.scale, height: height * this.scale, reactive: false});
+        actor._w = actor.width;
+        actor._h = actor.height;
+        actor.set_pivot_point(.5, .5);
+        actor.set_content_scaling_filters(Clutter.ScalingFilter.LINEAR, Clutter.ScalingFilter.LINEAR);
+        if (name) {
+            const content = this.contents.get(name);
+            if (content) actor.set_content(content);
+            if (!this.layers.byAsset.has(name)) this.layers.byAsset.set(name, []);
+            this.layers.byAsset.get(name).push(actor);
+        }
+        parent.add_child(actor);
+        return actor;
+    }
+    // Rebuilds the layer actors for a fresh random arrangement. Runs only when
+    // the condition, scale or visibility changes, never per frame.
+    arrange() {
+        this.actor.destroy_all_children();
+        this.layout = skyLayout(this.kind, this.random);
+        this.layers = {byAsset: new Map()};
+        this.phase = 0;
+        this.event = null;
+        const {layout} = this;
+        if (layout.stars) this.layers.stars = ['stars-a', 'stars-b'].map(name => this.layer(name, STARS_SIZE.width, STARS_SIZE.height));
+        if (layout.events) {
+            this.layers.glints = [0, 1, 2].map(() => this.layer('glint', 64, 64));
+            this.layers.meteor = this.layer('meteor', 200, 14);
+            this.layers.meteor.set_pivot_point(1, .5);
+            for (const actor of [...this.layers.glints, this.layers.meteor]) fade(actor, 0);
+        }
+        if (layout.body === 'sun') {
+            this.layers.glow = this.layer('sun-glow', 240, 240);
+            this.layers.rays = this.layer('sun-rays', 320, 320);
+            this.layers.core = this.layer('sun-core', 110, 110);
+        } else if (layout.body === 'moon') {
+            this.layers.moon = this.layer('moon', 120, 120);
+        }
+        this.layers.clouds = layout.clouds.map(cloud => {
+            const actor = this.layer(cloud.asset, CLOUD_SIZE.width * cloud.scale, CLOUD_SIZE.height * cloud.scale);
+            fade(actor, 255 * cloud.opacity);
+            if (cloud.flip) actor.scale_x = -1;
+            return actor;
+        });
+        this.layers.precip = (PRECIP[layout.precip?.type] ?? []).map(spec => {
+            const frame = new Clutter.Actor({layout_manager: new SkyLayout(), reactive: false});
+            frame.set_pivot_point(.5, .5);
+            frame.rotation_angle_z = layout.precip.angle;
+            this.actor.add_child(frame);
+            const tile = this.layer(spec.asset, spec.width, spec.height, frame);
+            tile.set_content_repeat(Clutter.ContentRepeat.BOTH);
+            return {spec, frame, tile};
+        });
+        this.layers.scrims = ['top', 'bottom'].map(side => {
+            const scrim = new St.Widget({style_class: `ubuntu-island-weather-scrim-${side}`, reactive: false});
+            this.actor.add_child(scrim);
+            return scrim;
+        });
+        this.size = null;
+        this.resize();
+        if (this.actor.mapped) this.paint();
+    }
+    // Sizes that follow the surface: scrims and the oversized precipitation frames.
+    resize() {
+        if (!this.layers) return;
+        const width = this.actor.allocation.get_width(), height = this.actor.allocation.get_height();
+        if (width <= 0 || height <= 0) return;
+        if (this.size?.[0] === width && this.size?.[1] === height) {
+            if (this.actor.mapped) this.paint();
+            return;
+        }
+        this.size = [width, height];
+        const s = this.scale;
+        const [top, bottom] = this.layers.scrims;
+        top.set_size(width, Math.round(height * .38));
+        bottom.set_size(width, Math.round(height * .5));
+        bottom.translation_y = height - bottom.height;
+        for (const {spec, frame, tile} of this.layers.precip) {
+            frame.set_size(width + PRECIP_MARGIN.x * 2 * s, height + PRECIP_MARGIN.y * 2 * s);
+            frame.set_translation(-PRECIP_MARGIN.x * s, -PRECIP_MARGIN.y * s, 0);
+            tile.set_size(frame.width, frame.height + spec.height * s);
+        }
+        invalidateBackdrop(this.actor);
+        if (this.actor.mapped) this.paint();
+    }
+    motion() {
+        const mode = this.settings.get_string('weather-motion');
+        if (!this.active || !this.inViewport() || mode === 'off' || this.isPowerSaving() || Main.sessionMode.isLocked ||
+            !this.stSettings.enable_animations || this.settings.get_boolean('disable-animations')) return null;
+        return mode;
     }
     isPowerSaving() { return this.power?.get_cached_property('ActiveProfile')?.deep_unpack() === 'power-saver'; }
     sync() {
         if (this.timer) GLib.Source.remove(this.timer);
         this.timer = 0;
         if (this.dead || !this.actor.mapped) return;
+        const mode = this.motion();
+        if (!mode) {
+            this.event = null;
+            this.paint();
+            return;
+        }
+        if (this.layout.events && !this.event)
+            this.event = mode === 'subtle' ? subtleEvent(this.random) : rollEvent(this.random, this.phase + eventDelay(this.random, true));
         this.paint();
-        const mode = this.settings.get_string('weather-motion');
-        const saver = this.isPowerSaving();
-        if (!this.ready || !this.active || !this.inViewport() || mode === 'off' || saver || Main.sessionMode.isLocked ||
-            !this.stSettings.enable_animations || this.settings.get_boolean('disable-animations')) return;
         const started = GLib.get_monotonic_time();
         const initial = this.phase;
-        this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 84, () => {
+        this.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, FRAME_MS, () => {
             if (!this.actor.mapped || !this.active || !this.inViewport()) { this.timer = 0; return GLib.SOURCE_REMOVE; }
             const elapsed = (GLib.get_monotonic_time() - started) / 1e6;
             this.phase = initial + elapsed;
+            if (mode === 'live' && this.event && this.phase > this.event.start + this.event.duration)
+                this.event = rollEvent(this.random, this.phase + eventDelay(this.random));
             this.paint();
-            if (mode === 'subtle' && elapsed >= 4) { this.timer = 0; return GLib.SOURCE_REMOVE; }
+            if (mode === 'subtle' && elapsed >= SUBTLE_SECONDS) { this.timer = 0; return GLib.SOURCE_REMOVE; }
             return GLib.SOURCE_CONTINUE;
         });
     }
     paint() {
-        if (this.dead || !this.ready || !this.actor.mapped) return;
-        const size = this.sprite.width;
-        if (size <= 0) return;
-        // Atlas durations match the authored SVG loops, sampled at 48 frames.
-        const duration = {sun: 5.625, clouds: 5.625, rain: 0.7, snow: 4, night: 10, 'clouds-night': 10, 'rain-night': 0.7, 'snow-night': 4}[this.kind] ?? 4;
-        const frame = Math.floor((this.phase % duration) / duration * 48);
-        if (this.image.width !== size * 8 || this.image.height !== size * 6)
-            this.image.set_size(size * 8, size * 6);
-        this.image.set_translation(-(frame % 8) * size, -Math.floor(frame / 8) * size, 0);
-        invalidateBackdrop(this.actor);
+        if (this.dead || !this.actor.mapped || !this.layers) return;
+        // The last allocation; reading width/height would ask St for a preferred size.
+        const width = this.actor.allocation.get_width(), height = this.actor.allocation.get_height();
+        if (width <= 0 || height <= 0) return;
+        const s = this.scale, t = this.phase, {layout, layers} = this;
+        let changed = false;
+        const place = (actor, x, y) => { changed = move(actor, x - actor._w / 2, y - actor._h / 2) || changed; };
+        layers.stars?.forEach((actor, i) => {
+            changed = move(actor, -layout.stars.offset * Math.max(0, actor._w - width), 0) || changed;
+            changed = fade(actor, 255 * layout.stars.density * starOpacity(layout.stars, t, i)) || changed;
+        });
+        if (layers.core) {
+            const x = BODY.sun.x * width, y = BODY.sun.y * height, pose = bodyPose(t);
+            for (const actor of [layers.glow, layers.rays, layers.core]) place(actor, x, y);
+            changed = turn(layers.rays, pose.rays) || changed;
+            changed = grow(layers.glow, pose.glow) || changed;
+        }
+        if (layers.moon) place(layers.moon, BODY.moon.x * width, BODY.moon.y * height);
+        layout.clouds.forEach((cloud, i) => {
+            const pose = cloudPose(cloud, t, width / s, layout.wind);
+            changed = move(layers.clouds[i], pose.x * s, pose.y * height) || changed;
+        });
+        for (const {spec, tile} of layers.precip) {
+            const pose = precipPose(spec, layout.precip, t);
+            changed = move(tile, pose.x * s, pose.y * s) || changed;
+        }
+        if (layout.events) changed = this.paintEvent(eventPose(this.event, t), width, height) || changed;
+        // Most ticks move a slow cloud by under a pixel; skip the blur refresh then.
+        if (changed) invalidateBackdrop(this.actor);
         this.frames++;
+    }
+    paintEvent(pose, width, height) {
+        const {glints, meteor} = this.layers;
+        let changed = false;
+        glints.forEach((actor, i) => {
+            const point = pose?.type === 'glint' ? pose.points[i] : null;
+            changed = fade(actor, point ? 255 * point.opacity : 0) || changed;
+            if (!point || !actor._o) return;
+            changed = move(actor, point.x * width - actor._w / 2, point.y * height - actor._h / 2) || changed;
+            changed = grow(actor, point.scale) || changed;
+            changed = turn(actor, point.rotation) || changed;
+        });
+        changed = fade(meteor, pose?.type === 'meteor' ? 255 * pose.opacity : 0) || changed;
+        if (pose?.type !== 'meteor' || !meteor._o) return changed;
+        const s = this.scale;
+        changed = move(meteor, pose.x * width + pose.dx * s - meteor._w, pose.y * height + pose.dy * s - meteor._h / 2) || changed;
+        return turn(meteor, pose.rotation) || changed;
     }
     destroy() {
         if (this.dead) return;
@@ -148,9 +359,10 @@ export class WeatherScene {
         if (this.timer) GLib.Source.remove(this.timer);
         this.timer = 0;
         this.cancel.cancel();
-        this.loader.destroy();
+        for (const loader of this.loaders.values()) loader.destroy();
+        this.loaders.clear();
+        this.contents.clear();
         this.theme.disconnect(this.themeId);
-        this.image.set_content(null);
         if (this.scrollIdle) GLib.Source.remove(this.scrollIdle);
         this.scrollIdle = 0;
         if (this.scrollId) this.adjustment.disconnect(this.scrollId);

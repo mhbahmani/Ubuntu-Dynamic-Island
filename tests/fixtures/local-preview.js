@@ -93,8 +93,11 @@ export default class Preview extends UbuntuIsland {
                 current: {temperature_2m: 18, apparent_temperature: 16, relative_humidity_2m: 42,
                     wind_speed_10m: 12, is_day: GLib.getenv('ISLAND_PREVIEW_SCENE')?.endsWith('night') ? 0 : 1,
                     weather_code: {sun: 0, clouds: 2, rain: 63, snow: 73, night: 0, 'clouds-night': 2, 'rain-night': 63, 'snow-night': 73}[GLib.getenv('ISLAND_PREVIEW_SCENE')] ?? 2},
-                hourly: {time: [1, 2, 3, 4].map(i => localTime('Asia/Tehran', Date.now() + i * 3600000)),
-                    temperature_2m: [17, 16, 15, 14], precipitation_probability: [0, 20, 40, 60]},
+                hourly: {time: [0, 1, 2, 3, 4].map(i => `${localTime('Asia/Tehran', Date.now() + i * 3600000).slice(0, 13)}:00`),
+                    temperature_2m: [18, 17, 16, 15, 14], precipitation_probability: [10, 0, 20, 40, 60],
+                    weather_code: Array(5).fill({sun: 0, clouds: 2, rain: 63, snow: 73, night: 0, 'clouds-night': 2, 'rain-night': 63, 'snow-night': 73}[GLib.getenv('ISLAND_PREVIEW_SCENE')] ?? 2),
+                    is_day: Array(5).fill(GLib.getenv('ISLAND_PREVIEW_SCENE')?.endsWith('night') ? 0 : 1)},
+                daily: {time: [localTime('Asia/Tehran').slice(0, 10)], temperature_2m_max: [21], temperature_2m_min: [9]},
                 // wttr and MET Norway fields allow changing preferred source in sample mode too.
                 current_condition: [{temp_C: '18', FeelsLikeC: '16', humidity: '42', windspeedKmph: '12',
                     weatherDesc: [{value: 'Partly cloudy (sample)'}]}],

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weatherSceneKind, WeatherController, metCondition, normalize, parseLocation, temperature, localTime, weatherUrl, FRESH_MS} from '../extension/services/weather-model.js';
+import {weatherSceneKind, WeatherController, metCondition, normalize, parseLocation, temperature, shortTemperature, localTime, weatherUrl, FRESH_MS,
+    locationTitle, formatCoordinates, placeName} from '../extension/services/weather-model.js';
 const location = {latitude: 35.6892, longitude: 51.389, timezone: 'Asia/Tehran', name: 'Tehran'};
 const now = Date.parse('2026-10-28T20:45:00Z');
 const open = {current: {temperature_2m: 12, apparent_temperature: null, weather_code: 1234},
@@ -146,4 +147,48 @@ test('weather artwork follows day/night for each condition and preserves missing
         assert.equal(weatherSceneKind({condition, isDay: false}), night);
         assert.equal(weatherSceneKind({condition}), day);
     }
+});
+
+test('location header prefers the display name, then the place, then rounded coordinates', () => {
+    const manual = parseLocation({latitude: 36.61705423, longitude: 51.3912635, timezone: 'Asia/Tehran'});
+    assert.equal(manual.place, '');
+    assert.deepEqual(locationTitle(manual), {title: '36.6171° N, 51.3913° E', subtitle: '', description: '36.6171° N, 51.3913° E'});
+    assert.equal(formatCoordinates(-33.8688, -151.2093), '33.8688° S, 151.2093° W');
+    const searched = parseLocation({...location, name: placeName('Tehran', 'Tehran', 'Iran')});
+    assert.equal(searched.place, 'Tehran, Iran');
+    assert.deepEqual(locationTitle(searched), {title: 'Tehran', subtitle: 'Iran', description: 'Tehran, Iran'});
+    assert.equal(locationTitle(searched, '  Home  ').title, 'Home');
+    assert.equal(locationTitle(searched, 'Home').subtitle, '');
+    assert.equal(locationTitle(manual, '   ').title, '36.6171° N, 51.3913° E');
+    assert.equal(locationTitle(null).title, 'Choose a location');
+    assert.equal(shortTemperature(12.6), '13°');
+    assert.equal(shortTemperature(0, 'fahrenheit'), '32°');
+    assert.equal(shortTemperature(null), '—');
+});
+
+test('forecast carries hourly conditions, today\'s high and low, and the current chance of rain', () => {
+    assert.match(weatherUrl('open-meteo', location), /hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min/);
+    const body = {current: {temperature_2m: 12, weather_code: 61, is_day: 0},
+        hourly: {time: ['2026-10-29T00:00', '2026-10-29T01:00', '2026-10-29T08:00'], temperature_2m: [11, 10, 9],
+            precipitation_probability: [70, 40, 5], weather_code: [61, 2, 0], is_day: [0, 0, 1]},
+        daily: {time: ['2026-10-28', '2026-10-29'], temperature_2m_max: [20, 16], temperature_2m_min: [9, 7]}};
+    const data = normalize('open-meteo', body, location, now);
+    assert.equal(data.current.rain, 70, 'The hour covering now supplies the current chance');
+    assert.deepEqual([data.current.high, data.current.low], [16, 7], 'High/low must follow the location date');
+    assert.deepEqual(data.hourly.map(h => h.kind), ['clouds-night', 'sun']);
+    assert.equal(normalize('open-meteo', open, location, now).current.high, null);
+
+    const metData = normalize('met', {properties: {timeseries: met.properties.timeseries.map((point, i) => ({...point,
+        data: {...point.data, next_1_hours: {...point.data.next_1_hours, details: {probability_of_precipitation: [30, 60, 0][i]}}}}))}}, location, now);
+    assert.equal(metData.current.rain, 30);
+    assert.deepEqual(metData.hourly.map(h => [h.kind, h.rain]), [['snow-night', 60], ['night', 0]]);
+    assert.equal(metData.current.high, null, 'MET has no daily range; never invent one');
+
+    const wttrBody = {current_condition: [{temp_C: '10', FeelsLikeC: '8', weatherDesc: [{value: 'Light rain'}]}],
+        weather: [{date: '2026-10-29', maxtempC: '17', mintempC: '6', astronomy: [{sunrise: '06:21 AM', sunset: '05:02 PM'}],
+            hourly: [{time: '0', tempC: '9', chanceofrain: '50', weatherDesc: [{value: 'Light rain'}]},
+                {time: '900', tempC: '12', chanceofrain: '10', weatherDesc: [{value: 'Sunny'}]}]}]};
+    const wttrData = normalize('wttr', wttrBody, location, now);
+    assert.deepEqual([wttrData.current.high, wttrData.current.low, wttrData.current.isDay, wttrData.current.rain], [17, 6, false, 50]);
+    assert.deepEqual(wttrData.hourly.map(h => h.kind), ['sun']);
 });

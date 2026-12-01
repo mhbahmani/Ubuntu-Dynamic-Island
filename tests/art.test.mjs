@@ -57,7 +57,7 @@ test('cancelled artwork cannot update the current cover', () => {
     assert.equal(result, 'unchanged');
 });
 
-test('weather atlases retain their rectangular pixels while media covers stay square', () => {
+test('weather sky layers retain their rectangular pixels while media covers stay square', () => {
     const width = 16, height = 12, stride = width * 4;
     const pixels = new Uint8Array(stride * height).fill(255);
     const pixbuf = {
