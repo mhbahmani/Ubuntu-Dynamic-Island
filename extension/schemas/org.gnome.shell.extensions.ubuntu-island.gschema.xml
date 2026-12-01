@@ -229,7 +229,7 @@
     <key name="weather-display-name" type="s"><default>''</default><summary>Optional name shown for the weather location</summary><description>Shown in the Weather tab instead of the city name or coordinates. Requests always use the saved coordinates.</description></key>
     <key name="weather-units" type="s"><default>'celsius'</default><choices><choice value="celsius"/><choice value="fahrenheit"/></choices><summary>Temperature units</summary></key>
     <key name="weather-provider" type="s"><default>'open-meteo'</default><choices><choice value="open-meteo"/><choice value="met"/><choice value="wttr"/></choices><summary>Preferred weather source with automatic fallback</summary></key>
-    <key name="weather-motion" type="s"><default>'subtle'</default><choices><choice value="off"/><choice value="subtle"/><choice value="live"/></choices><summary>Weather scene motion</summary></key>
+    <key name="weather-motion" type="s"><default>'live'</default><choices><choice value="off"/><choice value="subtle"/><choice value="live"/></choices><summary>Weather scene motion</summary></key>
     <key name="pill-arrow-style" type="s"><default>'chevron'</default><choices><choice value="classic"/><choice value="compact"/><choice value="chevron"/></choices><summary>Network arrow shape in the collapsed notch</summary></key>
     <key name="pill-weather-style" type="s"><default>'colorful'</default><choices><choice value="colorful"/><choice value="minimal"/></choices><summary>Weather icon style in the collapsed notch</summary></key>
     <key name="pill-arrow-angle" type="i"><default>80</default><range min="40" max="120"/><summary>Chevron tip angle in degrees</summary></key>

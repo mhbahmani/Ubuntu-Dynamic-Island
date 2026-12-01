@@ -927,6 +927,15 @@ export default class Smoke extends UbuntuIsland {
         await delay(200);
         assert(scene.timer !== 0, 'Scrolling back did not resume live weather');
         scrollSpace.destroy();
+        // Opening straight onto Weather must start the sky; it used to activate
+        // mid-expansion, fail its visibility check and stay frozen.
+        this._island.collapse(); await delay(400);
+        this._card.selectPage('weather');
+        this._island.expand(); await delay(700);
+        assert(scene.timer !== 0, `Weather sky did not animate after opening: active=${scene.active} view=${scene.inViewport()}`);
+        const openedAt = scene.phase;
+        await delay(400);
+        assert(scene.phase > openedAt, 'Weather sky time did not advance');
         this._settings.set_boolean('disable-animations', true);
         const weatherView = this._card._weatherView;
         assert(weatherView.current.text === '18°' && weatherView.current.accessible_name === '18°C', 'Weather data failed to render');

@@ -130,16 +130,25 @@ export class WeatherScene {
             });
         });
     }
+    // Compares layout positions inside the scrolled content with the scroll
+    // window. Screen positions are unreliable while the island is still
+    // growing open, which used to leave the sky frozen after opening.
     inViewport() {
-        if (!this.viewport) return true;
-        const y = this.actor.get_transformed_position()[1];
-        const top = this.viewport.get_transformed_position()[1];
-        return y + this.actor.get_transformed_size()[1] > top &&
-            y < top + this.viewport.get_transformed_size()[1];
+        const adjustment = this.adjustment;
+        if (!this.viewport || !adjustment || adjustment.page_size <= 0) return true;
+        const content = this.viewport.get_child?.();
+        let y = 0, node = this.actor;
+        for (; node && node !== content && node !== this.viewport; node = node.get_parent()) y += node.allocation.y1;
+        if (!node) return true;
+        return y + this.actor.allocation.get_height() > adjustment.value && y < adjustment.value + adjustment.page_size;
     }
-    // Opening the tab draws a new arrangement, so each visit looks different.
+    // Opening the tab draws a new arrangement. A repeat call while active
+    // restarts a timer that an earlier check could not start.
     setActive(active) {
-        if (this.active === active) return;
+        if (this.active === active) {
+            if (active && !this.timer) this.sync();
+            return;
+        }
         this.active = active;
         if (active && this.kind) this.arrange();
         this.sync();
