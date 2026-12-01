@@ -28,7 +28,7 @@ def main():
     parser.add_argument('--motion', choices=['off', 'subtle', 'live'], help='Override the copied weather animation preference')
     parser.add_argument('--defaults', action='store_true', help='Use fixed demo UI settings instead of copying your current preferences')
     parser.add_argument('--edit-route', action='store_true', help='Open the Commute map editor immediately')
-    parser.add_argument('--preferences', choices=['appearance', 'notch', 'calendar', 'agents'], help='Open an isolated preferences page alongside the preview')
+    parser.add_argument('--preferences', choices=['appearance', 'notch', 'weather', 'calendar', 'agents'], help='Open an isolated preferences page alongside the preview')
     parser.add_argument('--tab', choices=['notch', 'media', 'system', 'audio', 'bluetooth', 'weather', 'commute', 'agents', 'notifications', 'calendar'], default='notch', help='Start collapsed (notch, default), or open a module')
     parser.add_argument('--connection', choices=['auto', 'online', 'offline', 'limited', 'portal'], help='Simulate connection status; defaults to online for samples, auto with --live')
     parser.add_argument('--offline-style', choices=['icon', 'edge', 'hide'], help='Override the copied offline notch design')

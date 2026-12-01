@@ -202,7 +202,7 @@ export default class UbuntuIslandPreferences extends ExtensionPreferences {
             ['appearance', 'Appearance', 'preferences-desktop-appearance-symbolic', [appearance, shortcuts]],
             ['notch', 'Notch', 'view-reveal-symbolic', [notchStyles(settings, window), notchPreview(settings, window), notch, notchDatePreferences(settings, window), time, eventNotchPreferences(settings, window), titles, hover]],
             ['modules', 'Modules', 'application-x-addon-symbolic', [modules]],
-            ['weather', 'Weather', 'weather-clear-symbolic', [weatherPreferences(settings, window)]],
+            ['weather', 'Weather', 'weather-clear-symbolic', weatherPreferences(settings, window)],
             ['commute', 'Commute', 'find-location-symbolic', commutePreferences(settings, window)],
             ['agents', 'Agents', AGENT_ICON_NAME, agentsPreferences(settings, window, this.path)],
             ['notifications', 'Notifications', 'preferences-system-notifications-symbolic', notificationsPreferences(settings, window)],

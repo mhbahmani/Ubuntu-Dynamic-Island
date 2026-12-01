@@ -402,8 +402,9 @@ matte.adjustment.value = 25;
 if (settings.get_int('surface-matte') !== 25) throw new Error('Matte did not save');
 settings.set_int('surface-matte', 60);
 if (matte.adjustment.value !== 60) throw new Error('Matte control did not follow settings');
-const manual = find(window, 'Coordinates: latitude, longitude, timezone');
-if (!manual) throw new Error('Weather controls missing');
+const manual = find(window, 'Latitude, longitude, time zone');
+if (!manual || !find(window, 'Search for a city (English or Persian)') || !find(window, 'Display name (optional), e.g. Home'))
+    throw new Error('Weather controls missing');
 manual.text = '35.6892, 51.3890, Asia/Tehran';
 manual.emit('apply');
 if (JSON.parse(settings.get_string('weather-location')).timezone !== 'Asia/Tehran')
@@ -412,6 +413,12 @@ const previous = settings.get_string('weather-location');
 manual.text = '91, 0, Bad/Zone';
 manual.emit('apply');
 if (settings.get_string('weather-location') !== previous) throw new Error('Invalid coordinates saved');
+if (!manual.has_css_class('error')) throw new Error('Invalid coordinates were not marked');
+const displayName = find(window, 'Display name (optional), e.g. Home');
+displayName.text = 'Home';
+if (settings.get_string('weather-display-name') !== 'Home') throw new Error('Weather display name did not save');
+settings.set_string('weather-display-name', '');
+if (displayName.text !== '') throw new Error('Weather display name did not follow settings');
 try {
     await new CurrentLocation().get();
     throw new Error('Disabled Location Services did not reject');
