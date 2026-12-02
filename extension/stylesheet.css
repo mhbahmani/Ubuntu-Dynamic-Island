@@ -114,22 +114,26 @@
 .ubuntu-island-with-calendar .ubuntu-island-navigation { spacing: 2px; padding-left: 6px; padding-right: 6px; }
 .ubuntu-island-with-calendar .ubuntu-island-tab,
 .ubuntu-island-with-calendar.ubuntu-island-with-agents .ubuntu-island-tab { padding-left: 5px; padding-right: 5px; }
-/* Artwork-led media face. Color is sampled once when a cover loads. */
+/* Side-fade media face: the cover sits on the right, fading into the tint
+   (pixels baked once per track), with the player over it. Colour is sampled
+   once when a cover loads (ui/card.js updateMediaTint). */
 .ubuntu-island-card-media .ubuntu-island-section-box { border-radius: 0 0 19px 19px; }
-.ubuntu-island-media-main { padding: 6px 14px 2px; spacing: 2px; }
-.ubuntu-island-media-row { spacing: 14px; }
-.ubuntu-island-cover { width: 112px; height: 112px; border-radius: 13px; background-color: rgba(210,220,240,0.07); border: 1px solid rgba(220,230,250,0.13); }
-.ubuntu-island-artwork { width: 112px; height: 112px; }
-.ubuntu-island-media-details { spacing: 2px; }
+.ubuntu-island-media-main { padding: 8px 14px 4px; spacing: 4px; }
+.ubuntu-island-media-details { spacing: 1px; }
 .ubuntu-island-track { color: #f8f9fc; font-size: 12pt; font-weight: 600; }
-.ubuntu-island-media-details .ubuntu-island-track { font-size: 13pt; }
+.ubuntu-island-media-details .ubuntu-island-track { font-size: 15pt; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
 .ubuntu-island-artist { color: #b7bbc5; font-size: 10pt; }
-.ubuntu-island-media-source-row { spacing: 5px; }
-.ubuntu-island-player-picker { border-radius: 5px; padding: 2px 4px; color: #bac7d9; }
-.ubuntu-island-player-picker:hover { background-color: rgba(235,239,255,0.08); }
-.ubuntu-island-player-picker .ubuntu-island-source { font-size: 8.5pt; color: #bac7d9; }
-.ubuntu-island-transport { spacing: 2px; margin-top: 0; }
-.ubuntu-island-transport .ubuntu-island-ghost { padding: 7px; }
+.ubuntu-island-media-details .ubuntu-island-artist { color: #c9ced8; text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+.ubuntu-island-media-source-row { spacing: 2px; }
+.ubuntu-island-player-picker { border-radius: 12px; padding: 3px 9px 3px 8px; color: #c9ced8;
+    background-color: rgba(235,239,255,0.08); border: 1px solid rgba(235,239,255,0.08); }
+.ubuntu-island-player-picker:hover { background-color: rgba(235,239,255,0.15); }
+.ubuntu-island-player-chip { spacing: 6px; }
+.ubuntu-island-player-picker .ubuntu-island-source { font-size: 8.5pt; font-weight: 600; color: #c9ced8; }
+.ubuntu-island-transport { spacing: 4px; }
+.ubuntu-island-transport .ubuntu-island-ghost { padding: 8px; border-radius: 99px; }
+.ubuntu-island-transport .ubuntu-island-media-mode { padding: 8px; border-radius: 99px; }
+.ubuntu-island-transport .ubuntu-island-seal { padding: 11px; border-radius: 99px; margin: 0 4px; }
 .ubuntu-island-source { color: #b7bbc5; font-size: 9pt; }
 .ubuntu-island-seal {
     color: #ffffff; border-radius: 20px; padding: 10px;
@@ -137,7 +141,10 @@
 }
 .ubuntu-island-seal:hover { background-color: #d24e33; }
 .ubuntu-island-seal:active { background-color: #a3371f; }
-.ubuntu-island-media-toolbar { spacing: 6px; }
+.ubuntu-island-media-toolbar { spacing: 2px; }
+.ubuntu-island-media-toolbar .ubuntu-island-media-mode { padding: 5px 8px; border-radius: 8px; }
+.ubuntu-island-media-tool-face { spacing: 6px; }
+.ubuntu-island-media-tool-label { font-size: 9pt; font-weight: 600; }
 .ubuntu-island-media-mode { padding: 6px; border-radius: 7px; color: #c3cad8; }
 .ubuntu-island-media-mode:hover, .ubuntu-island-media-seek:hover { background-color: rgba(235,239,255,0.09); }
 .ubuntu-island-media-mode:checked { color: #ffb393; background-color: rgba(224,86,59,0.16); }
@@ -176,7 +183,11 @@
     -slider-handle-radius: 5px;
     color: #eceef2;
 }
-.ubuntu-island-progress-row .slider { -slider-handle-radius: 3px; }
+.ubuntu-island-progress-row .slider { height: 18px; -slider-handle-radius: 0; }
+/* The timeline stays thin until it is pointed at or focused. */
+.ubuntu-island-progress-row .slider:hover, .ubuntu-island-progress-row .slider:focus { -barlevel-height: 5px; -slider-handle-radius: 6px; }
+.ubuntu-island-time-end { text-align: right; }
+.ubuntu-island-media-main .ubuntu-island-time { text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
 /* Module navigation is secondary to the current face: a compact bar heading
    the card with packed tabs, the page name, then Settings. */
 .ubuntu-island-navigation { spacing: 4px; padding: 3px 10px; border-bottom: 1px solid rgba(235, 239, 255, 0.09); border-radius: 19px 19px 0 0; background-color: rgba(15, 17, 22, 0.18); }

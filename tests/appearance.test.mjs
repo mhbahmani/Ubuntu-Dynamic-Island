@@ -135,7 +135,7 @@ test('backdrop slices stay inside the rounded surface without overlapping', () =
 });
 
 import {readFileSync} from 'node:fs';
-import {THEME_IDS, TEXT, BUTTON_TEXT, hexToRgb, contrast, mix, themeSwatchCss} from '../extension/services/themes.js';
+import {THEME_IDS, TEXT, BUTTON_TEXT, hexToRgb, contrast, mix, themeSwatchCss, artworkPalette} from '../extension/services/themes.js';
 import {themeCss, generatedRegion} from '../scripts/generate/theme-css.mjs';
 
 const rgb = value => typeof value === 'string' ? hexToRgb(value) : value;
@@ -161,6 +161,25 @@ test('every theme is readable on its own tint at any opacity-backed blend', () =
         for (const key of ['strong', 'strongHover', 'strongPressed'])
             assert(contrast(rgb(theme[key]), rgb(BUTTON_TEXT)) >= 4.5, `${id}: text on ${key}`);
     }
+});
+
+test('artwork colours stay readable on every theme tint, and grey covers keep the theme accent', () => {
+    const covers = [[200, 40, 40], [30, 30, 140], [10, 90, 30], [240, 220, 60], [120, 60, 160], [20, 200, 200], [90, 50, 30], [250, 250, 245]];
+    for (const id of THEME_IDS) {
+        const theme = THEMES[id];
+        for (const cover of covers) {
+            const palette = artworkPalette(cover, theme.top, theme.bottom);
+            if (!palette) continue;
+            for (const tint of [theme.top, theme.bottom, mix(theme.top, theme.bottom, 0.5)])
+                assert(contrast(rgb(palette.accent), tint) >= 4.5, `${id} ${cover}: artwork accent`);
+            for (const key of ['strong', 'strongHover', 'strongPressed'])
+                assert(contrast(rgb(palette[key]), rgb(BUTTON_TEXT)) >= 4.5, `${id} ${cover}: text on ${key}`);
+        }
+        assert.equal(artworkPalette([128, 128, 130], theme.top, theme.bottom), null, 'Grey covers keep the theme');
+        assert.equal(artworkPalette(null, theme.top, theme.bottom), null);
+        assert.equal(artworkPalette([1, 2], theme.top, theme.bottom), null);
+    }
+    assert.ok(artworkPalette([200, 40, 40], THEMES.ocean.top, THEMES.ocean.bottom), 'Colourful covers set a palette');
 });
 
 test('themes are distinct and colorful, with graphite kept neutral', () => {

@@ -1,13 +1,11 @@
 import {AgentStore} from './services/agents-model.js';
-import {imageContent} from './services/art.js';
-import {roundedCover} from './services/artwork-model.js';
+import {coverContent} from './services/art.js';
 // Development fixtures only. Controls update these snapshots, never real devices.
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
-import Cogl from 'gi://Cogl';
 import {normalizeOccurrences, localDayRange} from './services/calendar-events-model.js';
 import {todayDay} from './services/calendar-model.js';
 
@@ -63,9 +61,8 @@ export function sampleDevices(preview, sampleMetrics) {
         pixels.set(sun ? [192, 68, 43, 255] : ridge ? [51, 47, 42, 255]
             : [224 - Math.round(y / 8), 211 - Math.round(y / 6), 190 - Math.round(y / 5), 255], (y * 160 + x) * 4);
     }
-    const cover = imageContent(roundedCover(pixels, 160, 160, 160 * 4, 4).data, Cogl.PixelFormat.RGBA_8888, 160, 160, 160 * 4);
-    cover._islandAccent = [178, 105, 66];
-    const emitMedia = () => { preview._renderMedia({...media}); preview._card.renderArt(cover); };
+    const cover = coverContent(pixels, 160, 160, 160 * 4, 4);
+    const emitMedia = () => { preview._renderMedia({...media}); preview._showArt(cover); };
     preview._media = {
         positionSec: () => media.positionSec,
         select(id) { media.pinned = id; media.playerId = id || 'sample'; media.playerName = id === 'sample2' ? 'Podcast player' : 'Preview player'; emitMedia(); },

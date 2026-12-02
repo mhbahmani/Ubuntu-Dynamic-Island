@@ -2,7 +2,8 @@ import {AgentsView} from './agents-view.js';
 import {CalendarView} from './calendar-view.js';
 import {agentIcon} from './agent-icon.js';
 import {QuickAsk} from './quick-ask.js';
-import {MediaTools, textControl} from './media-tools.js';
+import {MediaTools} from './media-tools.js';
+import {SideArtLayout} from './media-art.js';
 import {CommuteView} from './commute-view.js';
 import {WeatherView} from './weather-view.js';
 import {NotificationsView} from './notifications-view.js';
@@ -19,6 +20,7 @@ import {icon, label, row, column, button, pct, setEnabled, notchToggle} from './
 import {formatTime, clampFraction} from '../services/format.js';
 import {pageDirection} from '../services/presentation.js';
 import {formatCapacity} from '../services/proc.js';
+import {THEMES, DEFAULT_THEME, artworkPalette} from '../services/themes.js';
 
 // Symbolic theme artwork uses a 16px grid. Keep the native size and an even
 // allocation so its strokes do not land on half-pixels at 100% scale.
@@ -600,75 +602,58 @@ export class Card {
     _buildMedia() {
         this._mediaSection = this._section('NOW PLAYING');
         this._mediaSection.header.hide();
+        // Side-fade face: the cover sits behind the page on the right, fading
+        // into the tint (baked once per track in services/art.js), and the
+        // player reads over it. Secondary views share the same backdrop.
+        const stage = new St.Widget({style_class: 'ubuntu-island-media-stage', layout_manager: new SideArtLayout(),
+            x_expand: true, y_expand: true});
+        this._cover = new St.Widget({style_class: 'ubuntu-island-cover', content_gravity: Clutter.ContentGravity.RESIZE_FILL,
+            visible: false});
+        stage.add_child(this._cover);
+        const inner = column('ubuntu-island-media-inner');
+        inner.x_expand = inner.y_expand = true;
+        stage.add_child(inner);
+        this._mediaSection.content.add_child(stage);
         const content = column('ubuntu-island-media-main');
-        this._mediaSection.content.add_child(content);
+        content.y_expand = true;
+        inner.add_child(content);
 
-        const music = row('ubuntu-island-media-row');
-        this._cover = new St.Bin({
-            style_class: 'ubuntu-island-cover',
-            clip_to_allocation: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._cover.set_child(icon('audio-x-generic-symbolic', 28));
-        music.add_child(this._cover);
-
-        const details = column('ubuntu-island-media-details');
-        details.x_expand = true;
         const sourceRow = row('ubuntu-island-media-source-row');
         this._source = label('PLAYER', 'ubuntu-island-source');
-        this._playerPicker = new St.Button({style_class: 'ubuntu-island-player-picker', can_focus: true, reactive: true, track_hover: true, x_expand: true});
-        const sourceFace = row('ubuntu-island-media-source-row');
-        sourceFace.x_expand = true;
-        this._source.x_expand = true;
+        this._playerPicker = new St.Button({style_class: 'ubuntu-island-player-picker', can_focus: true, reactive: true, track_hover: true,
+            x_align: Clutter.ActorAlign.START});
+        const sourceFace = row('ubuntu-island-player-chip');
+        sourceFace.add_child(icon('multimedia-player-symbolic', 12));
         sourceFace.add_child(this._source);
         sourceFace.add_child(icon('pan-down-symbolic', 10));
         this._playerPicker.set_child(sourceFace);
         this._playerPicker.connect('clicked', () => this._mediaTools.show('players', this._playerPicker));
         sourceRow.add_child(this._playerPicker);
-        details.add_child(sourceRow);
-        this._track = label('', 'ubuntu-island-track');
-        this._artist = label('', 'ubuntu-island-artist');
-        const titleRow = row('ubuntu-island-title-row');
-        this._track.x_expand = true;
-        titleRow.add_child(this._track);
-        details.add_child(titleRow);
-        details.add_child(this._artist);
-        const controls = row('ubuntu-island-transport');
-        this._shuffle = button('media-playlist-shuffle-symbolic', 'Shuffle', () => this._actions.mediaProperty('Shuffle', !this._mediaState.shuffle), 14, 'ubuntu-island-media-mode');
-        controls.add_child(this._shuffle);
-        this._previous = button('media-skip-backward-symbolic', 'Previous track',
-            () => this._actions.mediaCommand('Previous'), 16, 'ubuntu-island-ghost');
-        this._play = new St.Button({
-            style_class: 'ubuntu-island-seal', can_focus: true, reactive: true, track_hover: true,
-            accessible_name: 'Play or pause',
-        });
-        this._play.set_child(icon('media-playback-start-symbolic', 15));
-        this._play.connect('clicked', () => this._actions.mediaCommand('PlayPause'));
-        this._next = button('media-skip-forward-symbolic', 'Next track',
-            () => this._actions.mediaCommand('Next'), 16, 'ubuntu-island-ghost');
-        controls.add_child(this._previous);
-        controls.add_child(this._play);
-        controls.add_child(this._next);
-        this._repeat = button('media-playlist-repeat-symbolic', 'Repeat', () => {
-            const order = ['None', 'Playlist', 'Track'];
-            this._actions.mediaProperty('LoopStatus', order[(order.indexOf(this._mediaState.loopStatus) + 1) % order.length]);
-        }, 14, 'ubuntu-island-media-mode');
-        controls.add_child(this._repeat);
+        sourceRow.add_child(new St.Widget({x_expand: true}));
         // Quick control for the collapsed notch: hide the track name and keep
         // just the play state icon (middle-clicking the notch does the same).
         this._pillTitle = button('view-reveal-symbolic',
             'Hide the track name in the notch',
             () => this._actions.togglePillTitle?.(), 14, 'ubuntu-island-title-toggle');
         sourceRow.add_child(this._pillTitle);
-        details.add_child(controls);
-        music.add_child(details);
-        content.add_child(music);
+        content.add_child(sourceRow);
+
+        const details = column('ubuntu-island-media-details');
+        this._track = label('', 'ubuntu-island-track');
+        this._artist = label('', 'ubuntu-island-artist');
+        details.add_child(this._track);
+        details.add_child(this._artist);
+        // The details take the spare height (top-aligned), so the controls
+        // stay at the bottom; no extra row gap, and nothing with enlarged text.
+        details.y_expand = true;
+        details.y_align = Clutter.ActorAlign.START;
+        content.add_child(details);
 
         const progress = row('ubuntu-island-progress-row');
         this._elapsed = label('0:00', 'ubuntu-island-time');
         this._progressTrack = new Slider.Slider(0);
         this._progressTrack.x_expand = true;
+        this._progressTrack.track_hover = true;
         this._progressTrack.accessible_name = 'Track position';
         this._updatingProgress = false;
         this._draggingProgress = false;
@@ -694,33 +679,58 @@ export class Card {
         progress.add_child(this._elapsed);
         progress.add_child(this._progressTrack);
         this._total = label('–:––', 'ubuntu-island-time');
+        this._total.add_style_class_name('ubuntu-island-time-end');
         progress.add_child(this._total);
         content.add_child(progress);
+
+        const controls = row('ubuntu-island-transport');
+        controls.x_align = Clutter.ActorAlign.CENTER;
+        this._shuffle = button('media-playlist-shuffle-symbolic', 'Shuffle', () => this._actions.mediaProperty('Shuffle', !this._mediaState.shuffle), 14, 'ubuntu-island-media-mode');
+        this._seekBack = button('media-seek-backward-symbolic', 'Seek backward ten seconds', () => this._seekOffset(-10), 14, 'ubuntu-island-media-mode');
+        this._previous = button('media-skip-backward-symbolic', 'Previous track',
+            () => this._actions.mediaCommand('Previous'), 16, 'ubuntu-island-ghost');
+        this._play = new St.Button({
+            style_class: 'ubuntu-island-seal', can_focus: true, reactive: true, track_hover: true,
+            accessible_name: 'Play or pause',
+        });
+        this._play.set_child(icon('media-playback-start-symbolic', 16));
+        this._play.connect('clicked', () => this._actions.mediaCommand('PlayPause'));
+        for (const property of ['hover', 'pressed', 'reactive'])
+            this._play.connect(`notify::${property}`, () => this._stylePlay());
+        this._next = button('media-skip-forward-symbolic', 'Next track',
+            () => this._actions.mediaCommand('Next'), 16, 'ubuntu-island-ghost');
+        this._seekForward = button('media-seek-forward-symbolic', 'Seek forward ten seconds', () => this._seekOffset(10), 14, 'ubuntu-island-media-mode');
+        this._repeat = button('media-playlist-repeat-symbolic', 'Repeat', () => {
+            const order = ['None', 'Playlist', 'Track'];
+            this._actions.mediaProperty('LoopStatus', order[(order.indexOf(this._mediaState.loopStatus) + 1) % order.length]);
+        }, 14, 'ubuntu-island-media-mode');
+        for (const control of [this._shuffle, this._seekBack, this._previous, this._play, this._next, this._seekForward, this._repeat])
+            controls.add_child(control);
+        content.add_child(controls);
+
         const tools = row('ubuntu-island-media-toolbar');
-        const addTool = (glyph, title, mode) => {
-            const control = button(glyph, title, () => this._mediaTools.show(mode, control), 15, 'ubuntu-island-media-mode');
+        const addTool = (glyph, title, mode, text = '') => {
+            const face = row('ubuntu-island-media-tool-face');
+            face.add_child(icon(glyph, 15));
+            if (text) face.add_child(label(text, 'ubuntu-island-media-tool-label', false));
+            const control = new St.Button({style_class: 'ubuntu-island-media-mode', can_focus: true, reactive: true,
+                track_hover: true, child: face, accessible_name: title});
+            control.connect('clicked', () => this._mediaTools.show(mode, control));
             tools.add_child(control);
             return control;
         };
-        this._lyricsButton = addTool('media-view-subtitles-symbolic', 'Lyrics', 'lyrics');
-        this._queueButton = addTool('view-list-bullet-symbolic', 'Up next', 'queue');
+        this._lyricsButton = addTool('media-view-subtitles-symbolic', 'Lyrics', 'lyrics', 'Lyrics');
+        this._queueButton = addTool('view-list-bullet-symbolic', 'Up next', 'queue', 'Up next');
+        tools.add_child(new St.Widget({x_expand: true}));
         this._soundButton = addTool('audio-volume-high-symbolic', 'Volume and sound output', 'sound');
         this._soundButton.visible = this._settings.get_boolean('enable-audio');
-        tools.add_child(new St.Widget({x_expand: true}));
-        this._seekBack = textControl('−10s', () => this._seekOffset(-10), 'ubuntu-island-media-seek');
-        this._seekForward = textControl('+10s', () => this._seekOffset(10), 'ubuntu-island-media-seek');
-        this._seekBack.x_expand = this._seekForward.x_expand = false;
-        this._seekBack.accessible_name = 'Seek backward ten seconds';
-        this._seekForward.accessible_name = 'Seek forward ten seconds';
-        tools.add_child(this._seekBack);
-        tools.add_child(this._seekForward);
         this._openPlayer = button('focus-windows-symbolic', 'Open player', () => this._actions.raisePlayer(), 15, 'ubuntu-island-media-mode');
         tools.add_child(this._openPlayer);
         content.add_child(tools);
         this._mediaError = label('', 'ubuntu-island-error');
         this._mediaError.hide();
-        this._mediaTools = new MediaTools(this, this._mediaSection.content, content, this._actions);
-        this._mediaSection.content.add_child(this._mediaError);
+        this._mediaTools = new MediaTools(this, inner, content, this._actions);
+        inner.add_child(this._mediaError);
 
         // Hidden until a player shows up.
         this._mediaSection.setVisible(false);
@@ -894,8 +904,11 @@ export class Card {
         this._mediaIdentity = JSON.stringify([state.playerId || state.playerName,
             state.trackRevision ?? state.trackId ?? '', state.title]);
         this._track.text = String(state.title ?? 'Unknown title');
-        this._artist.text = String(state.artist ?? '');
-        this._artist.visible = Boolean(this._artist.text);
+        const artist = String(state.artist ?? ''), album = String(state.album ?? '');
+        this._artist.clutter_text.set_markup(GLib.markup_escape_text(artist, -1) +
+            (album ? `<span alpha="70%">${artist ? '  ·  ' : ''}${GLib.markup_escape_text(album, -1)}</span>` : ''));
+        this._artist.accessible_name = [artist, album].filter(Boolean).join(', ');
+        this._artist.visible = Boolean(artist || album);
         this._source.text = String(state.playerName || 'Player');
         if (this._playerPicker) this._playerPicker.accessible_name = `Choose player, ${state.playerName}${state.pinned ? ', pinned' : ', automatic'}`;
         if (this._shuffle) {
@@ -903,6 +916,8 @@ export class Card {
             this._repeat.visible = state.loopStatus != null;
             this._mediaTools._checked(this._shuffle, state.shuffle);
             this._mediaTools._checked(this._repeat, state.loopStatus && state.loopStatus !== 'None');
+            this._styleChecked(this._shuffle);
+            this._styleChecked(this._repeat);
             this._shuffle.accessible_name = state.shuffle ? 'Turn shuffle off' : 'Turn shuffle on';
             this._repeat.child.icon_name = state.loopStatus === 'Track' ? 'media-playlist-repeat-song-symbolic' : 'media-playlist-repeat-symbolic';
             this._repeat.accessible_name = `Repeat: ${{None: 'off', Playlist: 'all', Track: 'one'}[state.loopStatus] || 'unavailable'}`;
@@ -936,18 +951,41 @@ export class Card {
 
     renderArt(content) {
         this._mediaAccent = content?._islandAccent;
+        this._cover.content = content?._islandFade ?? null;
+        this._cover.visible = Boolean(content?._islandFade);
         this.updateMediaTint();
-        this._cover?.set_child(content
-            ? new St.Widget({content, style_class: 'ubuntu-island-artwork',
-                content_gravity: Clutter.ContentGravity.RESIZE_ASPECT})
-            : icon('audio-x-generic-symbolic', 28));
     }
 
+    // Colour from the artwork: a soft cover-tinted wash from the left and the
+    // media controls (play button, timeline, checked toggles) in an accent
+    // derived from the cover. Without usable artwork the theme colours apply.
     updateMediaTint() {
         const accent = this._mediaAccent;
         const rgb = Array.isArray(accent) && accent.length === 3 ? accent.map(v => Math.max(0, Math.min(255, Math.round(v)))) : [120, 135, 158];
-        const alpha = 0.15 * this._settings.get_int('surface-opacity') / 100;
+        const alpha = 0.2 * this._settings.get_int('surface-opacity') / 100;
         this._scroll.set_style(this._page === 'media' ? `border-radius: 0 0 19px 19px; background-gradient-direction: horizontal; background-gradient-start: rgba(${rgb.join(',')},${alpha}); background-gradient-end: rgba(${rgb.join(',')},0);` : '');
+        if (!this._play) return;
+        const theme = THEMES[this._settings.get_string('color-theme')] ?? THEMES[DEFAULT_THEME];
+        const palette = artworkPalette(this._mediaAccent, theme.top, theme.bottom);
+        this._mediaPalette = palette;
+        this._stylePlay();
+        this._progressTrack.set_style(palette
+            ? `-barlevel-active-background-color: ${palette.accent}; -barlevel-overdrive-color: ${palette.accent};` : null);
+        for (const control of [this._shuffle, this._repeat])
+            this._styleChecked(control);
+    }
+
+    _stylePlay() {
+        const palette = this._mediaPalette;
+        const enabled = this._play.reactive;
+        this._play.set_style(palette && enabled
+            ? `background-color: ${this._play.pressed ? palette.strongPressed : this._play.hover ? palette.strongHover : palette.strong};` : null);
+    }
+
+    _styleChecked(control) {
+        const palette = this._mediaPalette;
+        const checked = control.has_style_pseudo_class('checked');
+        control.set_style(palette && checked ? `color: ${palette.accent};` : null);
     }
 
     renderProgress(positionSec) {

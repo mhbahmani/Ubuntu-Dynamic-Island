@@ -6,7 +6,7 @@ Open the island and select the gear, or run `gnome-extensions prefs ubuntu-islan
 
 In **Preferences → Notch**, drag indicators into order or use the move buttons. Choose how the music title fits, configure dates and time, and select which metrics appear while collapsed. Appearance settings control the theme, tint, blur and panel size. Auto-hide reveals the notch when the pointer rests at the top edge.
 
-**Super+Alt+I** opens and closes the island. Inside it, **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle tabs. The Media tab controls desktop players through MPRIS. Sound lets you choose an output and switch compatible Bluetooth headsets between high-quality music and microphone modes.
+**Super+Alt+I** opens and closes the island. Inside it, **Ctrl+Tab** and **Ctrl+Shift+Tab** cycle tabs. The Media tab controls desktop players through MPRIS; it shows the album cover fading in on the right and colours its controls from the cover. Sound lets you choose an output and switch compatible Bluetooth headsets between high-quality music and microphone modes.
 
 Open **Lyrics** to look up the current title and artist on LRCLIB. The request includes the album and track length when available. Closing the view cancels the lookup. **Up next** shows the queue for players that publish an MPRIS track list.
 

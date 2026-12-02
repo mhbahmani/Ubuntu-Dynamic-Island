@@ -1,7 +1,6 @@
 import {delay, moveToControl, waitFor} from './native-input.js';
 import {formatTime} from './services/format.js';
-import {imageContent} from './services/art.js';
-import {roundedCover} from './services/artwork-model.js';
+import {coverContent} from './services/art.js';
 import {THEME_IDS} from './services/themes.js';
 import {formatRate} from './services/proc.js';
 // Runs only in the temporary Shell created by tests/smoke.py.
@@ -13,7 +12,6 @@ import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
-import Cogl from 'gi://Cogl';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -411,7 +409,9 @@ export default class Smoke extends UbuntuIsland {
             const height = this._island.actor.height;
             const adjustment = card._scroll.vadjustment;
             assert(adjustment.upper <= adjustment.page_size + 1, 'Normal media scrolls');
+            assert(card._cover.visible && card._cover.content, 'Side artwork missing');
             assert(card._cover.width === card._cover.height, 'Cover is not square');
+            assert(card._play.get_style()?.includes('background-color'), 'Play button did not take the artwork colour');
             card._shuffle.emit('clicked', 1);
             card._repeat.emit('clicked', 1);
             assert(state.shuffle && state.loopStatus === 'Playlist', 'Shuffle/repeat controls failed');
@@ -743,8 +743,8 @@ export default class Smoke extends UbuntuIsland {
             pixels.set(sun ? [192, 68, 43, 255] : ridge ? [51, 47, 42, 255]
                 : [224 - Math.round(y / 8), 211 - Math.round(y / 6), 190 - Math.round(y / 5), 255], offset);
         }
-        const cover = imageContent(roundedCover(pixels, 160, 160, 160 * 4, 4).data, Cogl.PixelFormat.RGBA_8888, 160, 160, 160 * 4);
-        this._card.renderArt(cover);
+        const cover = coverContent(pixels, 160, 160, 160 * 4, 4);
+        this._showArt(cover);
         this._card._pillTitle.emit('clicked', 1);
         assert(!this._pill._title.visible && this._pill._mediaIcon.visible, 'Hide title removed the playback icon');
         await this._capture('hidden-title-pill');

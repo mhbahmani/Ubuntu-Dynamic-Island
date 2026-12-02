@@ -128,6 +128,29 @@ function derive([id, label, top, bottom, accentHex, options = {}]) {
     });
 }
 
+// Media controls take their colour from the cover: the sampled average sets
+// the hue, a fixed light tone keeps it readable on the tint (≥ 4.5:1), and the
+// filled play button reuses the theme rule for button text. Near-grey covers
+// keep the theme accent.
+export function artworkPalette(rgb, top, bottom) {
+    if (!Array.isArray(rgb) || rgb.length !== 3 || rgb.some(c => !Number.isFinite(c))) return null;
+    const [hue, saturation] = rgbToHsl(rgb.map(clampByte));
+    if (saturation < 0.12) return null;
+    const base = hslToRgb([hue, Math.max(0.45, Math.min(0.8, saturation)), 0.66]);
+    const accent = mixUntil(base, [255, 255, 255], 0, 4.5, top, bottom);
+    const {shade: strong, lightness} = strongShade(accent);
+    // Light hues (yellow, cyan) lose contrast fastest: keep hover readable.
+    let hoverLightness = lightness + 0.035;
+    while (hoverLightness > lightness && contrast(withLightness(strong, hoverLightness), hexToRgb(BUTTON_TEXT)) < 4.5)
+        hoverLightness -= 0.005;
+    return Object.freeze({
+        accent: rgbToHex(accent),
+        strong: rgbToHex(strong),
+        strongHover: rgbToHex(withLightness(strong, Math.max(lightness, hoverLightness))),
+        strongPressed: rgbToHex(withLightness(strong, lightness - 0.05)),
+    });
+}
+
 export const THEMES = Object.freeze(Object.fromEntries(SEEDS.map(seed => [seed[0], derive(seed)])));
 export const THEME_IDS = Object.freeze(SEEDS.map(seed => seed[0]));
 export const DEFAULT_THEME = 'graphite';

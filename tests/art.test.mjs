@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {roundedCover} from '../extension/services/artwork-model.js';
+import {fadedArtwork, roundedCover} from '../extension/services/artwork-model.js';
 
 // Evaluate the real service classes with GI boundaries replaced by fakes.
 // No Shell session, D-Bus changes, or developer-machine hardware is required.
@@ -66,7 +66,7 @@ test('weather sky layers retain their rectangular pixels while media covers stay
         get_n_channels: () => 4, get_has_alpha: () => true,
     };
     const Request = service('art', 'ArtworkRequest', {
-        roundedCover, Cogl: {PixelFormat: {RGBA_8888: 'rgba'}},
+        roundedCover, fadedArtwork, Cogl: {PixelFormat: {RGBA_8888: 'rgba'}},
         St: {ImageContent: {new_with_preferred_size: (w, h) => ({
             width: w, height: h,
             set_data(data, format, width, height, rowstride) {
@@ -84,4 +84,18 @@ test('weather sky layers retain their rectangular pixels while media covers stay
     assert.equal(cover.height, height);
     assert.ok(cover.data[3] < 255, 'Album covers retain rounded corners');
     assert.notEqual(cover.data, pixels);
+    assert.equal(cover._islandFade.width, height, 'The side-fade copy is a square crop');
+    assert.equal(atlas._islandFade, undefined, 'Atlases never get a side-fade copy');
+});
+
+test('side-fade artwork fades in from the left, eases toward the bottom and rounds its corner', () => {
+    const side = 100, pixels = new Uint8Array(side * side * 3).fill(200);
+    const {data} = fadedArtwork(pixels, side, side, side * 3, 3);
+    const alpha = (x, y) => data[(y * side + x) * 4 + 3];
+    assert.equal(alpha(0, 10), 0, 'Left edge is transparent');
+    assert.equal(alpha(90, 10), 255, 'Right side is opaque');
+    assert.ok(alpha(40, 10) > 0 && alpha(40, 10) < 255, 'Middle is partially faded');
+    assert.ok(alpha(90, 97) < alpha(90, 10) * 0.6 && alpha(90, 97) > 0, 'Bottom eases off toward the controls');
+    assert.equal(alpha(side - 1, side - 1), 0, 'Bottom-right corner follows the card radius');
+    assert.equal(data[(10 * side + 90) * 4], Math.round(200 * 0.82), 'Colour is darkened for text over it');
 });

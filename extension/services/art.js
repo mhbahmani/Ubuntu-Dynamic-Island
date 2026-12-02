@@ -1,4 +1,4 @@
-import {roundedCover} from './artwork-model.js';
+import {fadedArtwork, roundedCover} from './artwork-model.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -21,6 +21,30 @@ export function imageContent(data, format, width, height, stride) {
     } else {
         content.set_data(data, format, width, height, stride);
     }
+    return content;
+}
+
+// A decoded album cover, prepared once: the rounded square for the notch,
+// its sampled colour and the media card's side-fade copy. Never per frame.
+export function coverContent(pixels, width, height, stride, channels) {
+    const rounded = roundedCover(pixels, width, height, stride, channels);
+    const content = imageContent(rounded.data, Cogl.PixelFormat.RGBA_8888, rounded.side, rounded.side, rounded.side * 4);
+    // Sample a small fixed grid, weighted toward saturated pixels.
+    const sum = [0, 0, 0];
+    let weight = 0;
+    for (let y = 0; y < height; y += Math.max(1, Math.floor(height / 12)))
+        for (let x = 0; x < width; x += Math.max(1, Math.floor(width / 12))) {
+            const at = y * stride + x * channels;
+            if (channels === 4 && pixels[at + 3] < 128) continue;
+            const rgb = [pixels[at], pixels[at + 1], pixels[at + 2]];
+            const saturation = Math.max(...rgb) - Math.min(...rgb);
+            const w = 1 + saturation / 32;
+            rgb.forEach((v, i) => { sum[i] += v * w; });
+            weight += w;
+        }
+    content._islandAccent = weight ? sum.map(v => Math.round(v / weight)) : null;
+    const faded = fadedArtwork(pixels, width, height, stride, channels);
+    content._islandFade = imageContent(faded.data, Cogl.PixelFormat.RGBA_8888, faded.side, faded.side, faded.side * 4);
     return content;
 }
 
@@ -240,26 +264,8 @@ class ArtworkRequest {
                 ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
             width, height, pixbuf.get_rowstride());
         }
-        const rounded = roundedCover(pixbuf.get_pixels(), width, height, pixbuf.get_rowstride(), pixbuf.get_n_channels());
         try {
-            const content = imageContent(rounded.data, Cogl.PixelFormat.RGBA_8888, rounded.side, rounded.side, rounded.side * 4);
-            // Sample a small fixed grid once per decoded cover, never per frame.
-            const pixels = pixbuf.get_pixels();
-            const stride = pixbuf.get_rowstride(), channels = pixbuf.get_n_channels();
-            const sum = [0, 0, 0];
-            let weight = 0;
-            for (let y = 0; y < height; y += Math.max(1, Math.floor(height / 12)))
-                for (let x = 0; x < width; x += Math.max(1, Math.floor(width / 12))) {
-                    const at = y * stride + x * channels;
-                    if (channels === 4 && pixels[at + 3] < 128) continue;
-                    const rgb = [pixels[at], pixels[at + 1], pixels[at + 2]];
-                    const saturation = Math.max(...rgb) - Math.min(...rgb);
-                    const w = 1 + saturation / 32;
-                    rgb.forEach((v, i) => { sum[i] += v * w; });
-                    weight += w;
-                }
-            content._islandAccent = weight ? sum.map(v => Math.round(v / weight)) : null;
-            return content;
+            return coverContent(pixbuf.get_pixels(), width, height, pixbuf.get_rowstride(), pixbuf.get_n_channels());
         } catch (e) {
             console.warn(`[Ubuntu Island] Artwork decode: ${e.message}`);
             return null;

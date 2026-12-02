@@ -173,12 +173,13 @@ test('media updates render seek, pause, resume and new tracks without a zero fra
     const Card = vm.runInNewContext(`${source}\nCard`, {
         formatTime, clampFraction, setEnabled() {},
         Gio: {File: {new_for_uri: () => iconFile}, FileIcon: class {}},
+        GLib: {markup_escape_text: text => text},
     });
     const card = Object.create(Card.prototype);
     Object.assign(card, {
         _pages: new Map([['media', {available: true}]]),
         _mediaSection: {setVisible() {}},
-        _track: {}, _artist: {}, _source: {}, _play: {child: {}},
+        _track: {}, _artist: {clutter_text: {set_markup() {}}}, _source: {}, _play: {child: {}},
         _previous: {}, _next: {}, _elapsed: {}, _total: {},
         _progressTrack: {value: 0},
     });

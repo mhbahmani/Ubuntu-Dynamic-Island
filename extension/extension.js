@@ -489,17 +489,23 @@ export default class UbuntuIsland extends Extension {
         const remote = /^https?:/i.test(artUrl);
         if (artUrl !== this._artUrl && artUrl && (!remote || this._settings.get_boolean('enable-remote-art'))) {
             this._artUrl = artUrl;
-            this._card.renderArt(null);
-            this._art?.load(artUrl, 192, content => {
-                if (this._enabled) this._card.renderArt(content);
+            this._showArt(null);
+            // Decoded for the display scale: the side artwork spans the media page height.
+            const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            this._art?.load(artUrl, Math.min(512, 240 * scale), content => {
+                if (this._enabled) this._showArt(content);
             });
         } else if (!artUrl || (remote && !this._settings.get_boolean('enable-remote-art'))) {
             this._artUrl = '';
             this._art?.cancel();
-            this._card.renderArt(null);
+            this._showArt(null);
         }
         this._layoutIfChanged();
         this._syncProgressTimer();
+    }
+
+    _showArt(content) {
+        this._card.renderArt(content);
     }
 
     _syncMediaViews() {
