@@ -126,6 +126,7 @@ export class Card {
             this._sectionCount++;
         }
         this.setPillTitleVisible(settings.get_boolean('pill-show-title'));
+        this.setPillArtwork(settings.get_string('pill-media-style') === 'artwork', settings.get_boolean('pill-show-artwork'));
         this._quickAsk = new QuickAsk(settings, actions);
         this._quickAsk.actor.hide(); this.actor.add_child(this._quickAsk.actor);
         this._empty = column('ubuntu-island-empty');
@@ -630,8 +631,11 @@ export class Card {
         this._playerPicker.connect('clicked', () => this._mediaTools.show('players', this._playerPicker));
         sourceRow.add_child(this._playerPicker);
         sourceRow.add_child(new St.Widget({x_expand: true}));
-        // Quick control for the collapsed notch: hide the track name and keep
-        // just the play state icon (middle-clicking the notch does the same).
+        // Quick controls for the collapsed notch: the artwork (artwork style
+        // only) and the track name. Middle-clicking the notch toggles the name.
+        this._pillArt = button('image-x-generic-symbolic', 'Hide the artwork in the notch',
+            () => this._actions.togglePillArtwork?.(), 14, 'ubuntu-island-title-toggle');
+        sourceRow.add_child(this._pillArt);
         this._pillTitle = button('view-reveal-symbolic',
             'Hide the track name in the notch',
             () => this._actions.togglePillTitle?.(), 14, 'ubuntu-island-title-toggle');
@@ -986,6 +990,13 @@ export class Card {
         const palette = this._mediaPalette;
         const checked = control.has_style_pseudo_class('checked');
         control.set_style(palette && checked ? `color: ${palette.accent};` : null);
+    }
+
+    setPillArtwork(artworkStyle, visible) {
+        if (!this._pillArt) return;
+        this._pillArt.visible = artworkStyle;
+        this._pillArt.set_style_class_name(`ubuntu-island-title-toggle${visible ? '' : ' ubuntu-island-title-hidden'}`);
+        this._pillArt.accessible_name = visible ? 'Hide the artwork in the notch' : 'Show the artwork in the notch';
     }
 
     renderProgress(positionSec) {

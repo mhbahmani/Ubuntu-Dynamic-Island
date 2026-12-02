@@ -142,7 +142,23 @@ export default class UbuntuIslandPreferences extends ExtensionPreferences {
         notch.add(style);
         notch.add(reveal);
         notch.add(spin(settings, 'pill-text-scale', 'Text size', '% · Icons follow; the notch grows taller when needed', 80, 150, 5));
+        const mediaStyles = ['icon', 'artwork'];
+        const mediaStyle = new Adw.ComboRow({title: 'Music style',
+            subtitle: 'Artwork shows the album cover, the title and a level indicator',
+            model: Gtk.StringList.new(['Playback icon', 'Artwork'])});
+        const showArtwork = toggle(settings, 'pill-show-artwork', 'Show album artwork',
+            'Artwork style · The eye and picture buttons in Now playing change the same settings');
+        const syncMediaStyle = () => {
+            mediaStyle.selected = Math.max(0, mediaStyles.indexOf(settings.get_string('pill-media-style')));
+            showArtwork.sensitive = settings.get_string('pill-media-style') === 'artwork';
+        };
+        syncMediaStyle();
+        mediaStyle.connect('notify::selected', () => settings.set_string('pill-media-style', mediaStyles[mediaStyle.selected]));
+        const mediaStyleId = settings.connect('changed::pill-media-style', syncMediaStyle);
+        window.connect('close-request', () => { settings.disconnect(mediaStyleId); return false; });
+        notch.add(mediaStyle);
         notch.add(toggle(settings, 'pill-show-title', 'Show music name'));
+        notch.add(showArtwork);
         notch.add(toggle(settings, 'pill-show-weather', 'Show weather icon',
             'Refreshes weather while the collapsed notch is visible'));
         notch.add(toggle(settings, 'pill-show-commute', 'Show Commute ETA',

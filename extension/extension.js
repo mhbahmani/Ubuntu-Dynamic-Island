@@ -99,6 +99,7 @@ export default class UbuntuIsland extends Extension {
             commuteFallback: enabled => this._settings.set_boolean('commute-fallback', enabled),
             commuteUseSavedStart: () => this._commute?.useSavedStart(),
             togglePillTitle: () => this._togglePillTitle(),
+            togglePillArtwork: () => this._settings.set_boolean('pill-show-artwork', !this._settings.get_boolean('pill-show-artwork')),
             relayout: () => this._island?.relayout(),
             weatherRefresh: () => this._weather?.refresh(),
             notificationsActivate: id => { this._island?.collapse(); this._notifications?.activate(id); },
@@ -283,6 +284,8 @@ export default class UbuntuIsland extends Extension {
             this._renderPill();
             this._card.setPillTitleVisible(this._settings.get_boolean('pill-show-title'));
         });
+        for (const key of ['pill-media-style', 'pill-show-artwork'])
+            watch(key, () => { this._renderPill(); this._syncPillArtwork(); });
         for (const key of ['pill-title-mode', 'pill-title-characters', 'disable-animations', 'pill-show-weather', 'pill-show-agents', 'pill-show-notifications', 'pill-show-network', 'pill-show-commute', 'pill-offline-mode', 'weather-units', 'pill-order', 'pill-arrow-style', 'pill-weather-style', 'pill-arrow-angle', 'pill-cpu-hide-idle', 'pill-cpu-idle-threshold', 'pill-network-layout'])
             watch(key, () => { this._renderPill(); this._syncWeather(); });
         watch('notifications-tab-badge', () => this._renderTabBadge());
@@ -359,6 +362,11 @@ export default class UbuntuIsland extends Extension {
             this._settings.get_int('auto-hide-reveal-delay'));
     }
 
+    _syncPillArtwork() {
+        this._card?.setPillArtwork(this._settings.get_string('pill-media-style') === 'artwork',
+            this._settings.get_boolean('pill-show-artwork'));
+    }
+
     _togglePillTitle() {
         this._settings.set_boolean('pill-show-title', !this._settings.get_boolean('pill-show-title'));
     }
@@ -407,6 +415,7 @@ export default class UbuntuIsland extends Extension {
 
     _applyAppearance() {
         this._card?.updateMediaTint();
+        this._pill?.setArtwork(this._artContent ?? null, this._card?._mediaPalette?.accent ?? null);
         const theme = this._settings.get_string('color-theme');
         const opacity = this._settings.get_int('surface-opacity');
         const matte = this._settings.get_int('surface-matte');
@@ -436,6 +445,8 @@ export default class UbuntuIsland extends Extension {
             expanded: this._island?.state === IslandState.EXPANDED,
             showMetrics: this._settings.get_boolean('enable-metrics'),
             showTitle: this._settings.get_boolean('pill-show-title'),
+            mediaStyle: this._settings.get_string('pill-media-style'),
+            showArtwork: this._settings.get_boolean('pill-show-artwork'),
             showDate: this._settings.get_boolean('pill-show-date'),
             showTime: this._settings.get_boolean('pill-show-time'),
             timeOptions: {hour24: this._settings.get_boolean('pill-time-24h'), seconds: this._settings.get_boolean('pill-time-seconds')},
@@ -505,7 +516,9 @@ export default class UbuntuIsland extends Extension {
     }
 
     _showArt(content) {
+        this._artContent = content;
         this._card.renderArt(content);
+        this._pill?.setArtwork(content, this._card._mediaPalette?.accent ?? null);
     }
 
     _syncMediaViews() {
@@ -847,5 +860,6 @@ export default class UbuntuIsland extends Extension {
         this._restoreCalendar();
         this._settings = null;
         this._artUrl = null;
+        this._artContent = null;
     }
 }

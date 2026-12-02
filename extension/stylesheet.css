@@ -457,6 +457,15 @@
 .ubuntu-island-pill .ubuntu-island-pill-upload { color: #41e58a; }
 .ubuntu-island-pill .ubuntu-island-pill-weather { color: #efca7a; }
 .ubuntu-island-pill .ubuntu-island-pill-music { color: #c2b5ed; }
+/* Artwork music style: cover, title and a static level indicator, sized in em
+   so they follow the notch text size. */
+.ubuntu-island-pill-art { width: 1.4em; height: 1.4em; border-radius: 4px; background-color: rgba(235,239,255,0.1); }
+.ubuntu-island-pill-art-cover { background-color: transparent; }
+.ubuntu-island-pill-level { spacing: 2px; height: 0.95em; }
+.ubuntu-island-pill-level-bar { width: 3px; height: 0.3em; border-radius: 1.5px; background-color: #c2b5ed; }
+.ubuntu-island-pill-level-playing .ubuntu-island-pill-level-0 { height: 0.5em; }
+.ubuntu-island-pill-level-playing .ubuntu-island-pill-level-1 { height: 0.95em; }
+.ubuntu-island-pill-level-playing .ubuntu-island-pill-level-2 { height: 0.68em; }
 
 /* Commute: a compact estimate, inline endpoints and quiet provenance. */
 .ubuntu-island-card-commute { padding: 0; }

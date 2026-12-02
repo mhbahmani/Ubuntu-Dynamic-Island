@@ -82,6 +82,7 @@ async function checkGlide(app, desktop, scale, tolerance) {
                 item.opacity > 10 && item.opacity < 245)), `Date indicator did not fade ${show ? 'in' : 'out'}`);
         }
         await checkInPlace(app, scale, tolerance);
+        await checkMediaStyle(app, scale, tolerance);
         for (const mode of ['power-saver', 'extension', 'desktop']) {
             quickSettings._powerProfiles.quickSettingsItems[0]._proxy.ActiveProfile = mode;
             app._settings.set_boolean('disable-animations', mode === 'extension');
@@ -173,6 +174,45 @@ async function checkInPlace(app, scale, tolerance) {
         app._settings.set_boolean('pill-show-agents', saved.show);
         app._states.agents = saved.state;
         app._renderPill();
+        pill._finishMotion();
+    }
+}
+
+// Switching the music style (playback icon ↔ artwork, cover and level
+// indicator) glides the media item between its widths like changed text,
+// with no neighbour overlapping it.
+async function checkMediaStyle(app, scale, tolerance) {
+    const pill = app._pill, media = pill._media;
+    const saved = app._settings.get_string('pill-media-style');
+    assert(app._states.media?.available, 'Motion check needs the sample player');
+    try {
+        app._settings.set_string('pill-media-style', 'icon');
+        app._island._snapCollapsed(); pill._finishMotion(); await delay(80);
+        for (const style of ['artwork', 'icon']) {
+            const start = shownBox(media), samples = [];
+            const paintId = global.stage.connect('after-paint', () => {
+                const item = shownBox(media), span = pill._resize.get(media)?.span;
+                if (span != null) item.width = Math.max(item.width, span * item.height / Math.max(1, media.height));
+                samples.push({item, others: pill._content.get_children()
+                    .filter(actor => actor.visible && actor !== media && !pill._layout.ghosts.has(actor)).map(shownBox)});
+            });
+            app._settings.set_string('pill-media-style', style);
+            for (let i = 0; i < 150 && (pill._resize.size || app._island.actor.get_transition('width')); i++) await delay(20);
+            await delay(60);
+            global.stage.disconnect(paintId);
+            const end = shownBox(media);
+            assert(Math.abs(end.width - start.width) > 4 * scale, `${style} style did not change the media width`);
+            const between = samples.filter(frame => frame.item.width > Math.min(start.width, end.width) + tolerance &&
+                frame.item.width < Math.max(start.width, end.width) - tolerance);
+            assert(between.length >= 2, `${style} style change snapped without intermediate frames`);
+            for (const frame of between)
+                for (const other of frame.others)
+                    assert(other.x + other.width <= frame.item.x + tolerance || other.x >= frame.item.x + frame.item.width - tolerance,
+                        'A neighbour overlapped the media item during a style change');
+            assert(!media.has_clip, 'Style change left a clip on the media item');
+        }
+    } finally {
+        app._settings.set_string('pill-media-style', saved);
         pill._finishMotion();
     }
 }

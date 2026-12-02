@@ -381,6 +381,36 @@ export default class Smoke extends UbuntuIsland {
         assert(!island.concealed && !this._autoHide._zone && island.actor.y === monitor.y, 'Turning off auto-hide left the notch hidden');
     }
 
+    // Artwork music style: cover, title and level indicator, with the artwork
+    // toggle in Now playing; the playback icon style stays the default.
+    async _checkArtworkPill(media) {
+        const pill = this._pill, card = this._card;
+        assert(!card._pillArt.visible, 'Artwork toggle shown for the playback icon style');
+        const iconWidth = this._island.actor.width;
+        this._settings.set_string('pill-media-style', 'artwork');
+        await delay(400);
+        assert(pill._mediaArt.visible && pill._mediaArt.content && pill._mediaLevel.visible && !pill._mediaIcon.visible,
+            'Artwork style did not show the cover and level indicator');
+        assert(card._pillArt.visible, 'Artwork toggle missing in Now playing');
+        const [, artHeight] = pill._mediaArt.get_transformed_size();
+        assert(artHeight <= pill.actor.get_transformed_size()[1], 'Notch artwork is taller than the notch');
+        assert(this._island.actor.width !== iconWidth, 'Artwork style did not resize the notch');
+        await this._capture('artwork-pill');
+        this._renderMedia({...media, status: 'Paused'});
+        await delay(100);
+        assert(!pill._mediaLevel.has_style_class_name('ubuntu-island-pill-level-playing'), 'Paused level still shows playing');
+        this._renderMedia(media);
+        card._pillArt.emit('clicked', 1);
+        await delay(400);
+        assert(!this._settings.get_boolean('pill-show-artwork') && !pill._mediaArt.visible && pill._mediaLevel.visible,
+            'Artwork toggle did not hide only the artwork');
+        await this._capture('artwork-pill-hidden-art');
+        this._settings.set_boolean('pill-show-artwork', true);
+        this._settings.set_string('pill-media-style', 'icon');
+        await delay(400);
+        assert(pill._mediaIcon.visible && !pill._mediaArt.visible && !pill._mediaLevel.visible, 'Playback icon style did not return');
+    }
+
     async _checkMediaFeatures(original, cover) {
         const card = this._card, actions = card._actions, tools = card._mediaTools;
         const saved = {...actions}, lyrics = this._lyrics;
@@ -751,6 +781,7 @@ export default class Smoke extends UbuntuIsland {
         this._togglePillTitle();
         assert(this._pill._title.visible, 'Title did not return');
         await this._capture('playing-pill');
+        await this._checkArtworkPill(media);
         await this._checkTitleTrimming(media);
         const longTitle = 'A long music title that should scroll completely across the collapsed notch';
         // Real Pango measurement catches the unused fixed slot after a long

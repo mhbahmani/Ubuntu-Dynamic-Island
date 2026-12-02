@@ -68,8 +68,26 @@ export class Pill {
         this._bluetooth.visible = false;
         this._cpuDot = new St.Widget({style_class: 'ubuntu-island-cpu-dot', y_align: Clutter.ActorAlign.CENTER});
         this._media = row('ubuntu-island-pill-media');
+        // Artwork style: the cover (sized in em, so it follows the text size
+        // and display scale), the title and a static level indicator showing
+        // the playback state. The playback icon style keeps the icon only.
+        this._mediaArt = new St.Bin({style_class: 'ubuntu-island-pill-art', y_align: Clutter.ActorAlign.CENTER,
+            content_gravity: Clutter.ContentGravity.RESIZE_ASPECT, visible: false});
+        this._mediaArtPlaceholder = icon('audio-x-generic-symbolic', 11);
+        this._mediaArtPlaceholder.add_style_class_name('ubuntu-island-pill-music');
+        this._mediaArt.set_child(this._mediaArtPlaceholder);
+        this._mediaLevel = new St.BoxLayout({style_class: 'ubuntu-island-pill-level', y_align: Clutter.ActorAlign.CENTER,
+            visible: false});
+        this._levelBars = [0, 1, 2].map(i => {
+            const bar = new St.Widget({style_class: `ubuntu-island-pill-level-bar ubuntu-island-pill-level-${i}`,
+                y_align: Clutter.ActorAlign.END});
+            this._mediaLevel.add_child(bar);
+            return bar;
+        });
+        this._media.add_child(this._mediaArt);
         this._media.add_child(this._mediaIcon);
         this._media.add_child(this._mediaTitle.actor);
+        this._media.add_child(this._mediaLevel);
         content.add_child(this._media);
         this._weather = new St.Icon({icon_size: 20});
         this._weather.visible = false;
@@ -160,7 +178,7 @@ export class Pill {
         content.add_child(this._bluetooth);
         // Fixed-size icons follow the text size; weather and connection icons
         // change size with their style and scale when they are set.
-        this._scaledIcons = [[this._mediaIcon, 14], [this._bluetooth, 12], [this._peekIcon, 14],
+        this._scaledIcons = [[this._mediaIcon, 14], [this._mediaArtPlaceholder, 11], [this._bluetooth, 12], [this._peekIcon, 14],
             [commuteIcon, 13], [agentsIcon, 13],
             [notificationsIcon, 13], [eventIcon, 13]];
         this._items = {media: this._media, weather: this._weather, network: this._network,
@@ -194,7 +212,7 @@ export class Pill {
                 const fixed = groups.filter(g => shown(g) && ![this._media,this._date,this._event].includes(g));
                 const visibleCount = groups.filter(shown).length;
                 const overhead = (26 + Math.max(0,visibleCount - 1) * 12 + this._iconSize(13) + 6 +
-                    (shown(this._media) ? this._iconSize(14) + 6 : 0)) * scale;
+                    (shown(this._media) ? 6 : 0)) * scale + (shown(this._media) ? this._mediaChrome() : 0);
                 let room = Math.max(0,maximum - overhead -
                     fixed.reduce((sum,g) => sum + g.get_preferred_width(-1)[1],0));
                 if (shown(this._date)) {
@@ -214,15 +232,33 @@ export class Pill {
                 }
                 const others = groups.filter(g => g !== this._media && shown(g));
                 const otherWidth = others.reduce((sum, g) => sum + g.get_preferred_width(-1)[1], 0) +
-                    (26 + this._iconSize(14) + 6 + others.length * 12) * scale;
+                    (26 + 6 + others.length * 12) * scale + this._mediaChrome();
                 if (shown(this._media)) this._mediaTitle.setBudget(Math.max(0, Math.min(titleMaximum, maximum - otherWidth)));
             }
             const visible = groups.filter(shown);
             return visible.reduce((sum, g) => sum + (g === this._media
-                ? this._iconSize(14) * scale + (this._title.visible ? 6 * scale + this._mediaTitle.desiredWidth : 0)
+                ? this._mediaChrome() + (this._title.visible ? 6 * scale + this._mediaTitle.desiredWidth : 0)
                 : g.get_preferred_width(-1)[1]), 0)
                 + (26 + Math.max(0, visible.length - 1) * 12) * scale;
         };
+    }
+
+    // Width of the media item's fixed parts (artwork, icon, level indicator)
+    // and the spacing between them; the title adds its own width and spacing.
+    _mediaChrome() {
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const parts = [this._mediaArt, this._mediaIcon, this._mediaLevel].filter(part => part.visible);
+        return parts.reduce((sum, part) => sum + part.get_preferred_width(-1)[1], 0) + Math.max(0, parts.length - 1) * 6 * scale;
+    }
+
+    // The decoded cover is shared with the media card; `accent` is its
+    // derived colour for the level indicator (null keeps the theme colour).
+    setArtwork(content, accent = null) {
+        this._mediaArt.content = content ?? null;
+        this._mediaArt.set_child(content ? null : this._mediaArtPlaceholder);
+        if (content) this._mediaArt.add_style_class_name('ubuntu-island-pill-art-cover');
+        else this._mediaArt.remove_style_class_name('ubuntu-island-pill-art-cover');
+        for (const bar of this._levelBars) bar.set_style(accent ? `background-color: ${accent};` : null);
     }
 
     // Pango ellipsizes against the allocated width, including scaled fonts.
@@ -264,7 +300,7 @@ export class Pill {
         this._queueLayout();
     }
 
-    render({agents, showAgents = false, notifications = null, showNotifications = false, event = null, media, system, connection, offlineMode = 'icon', bluetooth, expanded, showMetrics, showTitle = true, weather, showWeather = false, showNetwork = false, units = 'celsius', order = [], arrowStyle = 'chevron', arrowAngle = 80, weatherStyle = 'colorful', commute, showCommute = false, titleMode = 'fixed', titleCharacters = 12, animations = true, showDate = false, dateOptions = {}, showTime = false, timeOptions = {}, cpuHideIdle = false, cpuThreshold = 50, networkLayout = 'inline'}) {
+    render({agents, showAgents = false, notifications = null, showNotifications = false, event = null, media, system, connection, offlineMode = 'icon', bluetooth, expanded, showMetrics, showTitle = true, mediaStyle = 'icon', showArtwork = true, weather, showWeather = false, showNetwork = false, units = 'celsius', order = [], arrowStyle = 'chevron', arrowAngle = 80, weatherStyle = 'colorful', commute, showCommute = false, titleMode = 'fixed', titleCharacters = 12, animations = true, showDate = false, dateOptions = {}, showTime = false, timeOptions = {}, cpuHideIdle = false, cpuThreshold = 50, networkLayout = 'inline'}) {
         const before = this._requestedItems();
         const previous = this._measureItems(before);
         this._expanded = expanded;
@@ -305,9 +341,18 @@ export class Pill {
         const available = Boolean(media?.available);
         this._media.visible = available;
         if (available) {
+            const artworkStyle = mediaStyle === 'artwork', playing = media.status === 'Playing';
             this._mediaTitle.configure(String(media.title ?? ''), titleMode, titleCharacters, showTitle, expanded, animations);
-            this._mediaIcon.icon_name = media.status === 'Playing'
+            this._mediaIcon.icon_name = playing
                 ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+            this._mediaIcon.visible = !artworkStyle;
+            this._mediaArt.visible = artworkStyle && showArtwork;
+            this._mediaLevel.visible = artworkStyle;
+            if (playing) this._mediaLevel.add_style_class_name('ubuntu-island-pill-level-playing');
+            else this._mediaLevel.remove_style_class_name('ubuntu-island-pill-level-playing');
+            this._mediaLevel.opacity = playing ? 255 : 150;
+            // Layout changes that move the title glide like changed text.
+            this._mediaKey = `${artworkStyle}:${artworkStyle && showArtwork}:${showTitle}`;
         }
         this._bluetooth.visible = Boolean(bluetooth?.available && bluetooth.devices.some(d => d.connected));
         this._cpuShown = cpuDotVisible(system?.cpu, {hideIdle: cpuHideIdle, threshold: cpuThreshold, shown: this._cpuShown});
@@ -374,6 +419,7 @@ export class Pill {
         this._up.text = compactRate(system?.txBytes);
         const description = [expanded ? 'Close Ubuntu Island' : 'Open Ubuntu Island'];
         if (available && showTitle) description.push(String(media.title ?? ''));
+        if (available && mediaStyle === 'artwork') description.push(media.status === 'Playing' ? 'Playing' : 'Paused');
         if (this._connection.visible) description.push(connectionState.description);
         if (this._weather.visible) description.push(`${weather.stale ? 'Stale weather: ' : ''}${current.condition}, ${temperature(current.temperature, units)}`);
         if (this._network.visible) description.push(`Download ${system.rx}, upload ${system.tx}`);
@@ -424,7 +470,7 @@ export class Pill {
             texts.set(label, {text: label.text, visible: label.visible,
                 width: Math.min(label.allocation.get_width(), viewport)});
         }
-        return {widths, texts};
+        return {widths, texts, mediaKey: this._mediaKey};
     }
 
     // Appearing items fade in as their neighbours make room; disappearing
@@ -455,9 +501,12 @@ export class Pill {
                 // Compare text, not sizes: measuring here, mid-restyle, can
                 // leave Clutter's size caches stale (e.g. after the rates
                 // layout switches). The glide reads the new width per frame.
-                if (labels.length === 0) continue;
+                // A media layout change (style, artwork or title shown) glides
+                // the same way, without a ghost.
+                const relaid = group === this._media && previous.mediaKey && previous.mediaKey !== this._mediaKey;
+                if (labels.length === 0 && !relaid) continue;
                 const resize = this._resize.get(group) ?? {span: from, ghostOpacity: 0, labelOpacity: 1};
-                this._ghost(group, resize, labels[0], previous.texts.get(labels[0]));
+                if (labels.length) this._ghost(group, resize, labels[0], previous.texts.get(labels[0]));
                 this._resize.set(group, resize);
                 changed = true;
             }
