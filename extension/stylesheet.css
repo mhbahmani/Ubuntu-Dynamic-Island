@@ -469,27 +469,28 @@
 
 /* Commute: a compact estimate, inline endpoints and quiet provenance. */
 .ubuntu-island-card-commute { padding: 0; }
-.ubuntu-island-commute { padding: 8px 14px 4px; spacing: 3px; }
+/* Arrival-first face over the route's map (fading in from the right, baked
+   once per route in services/route-map.js); the pins are themed actors. */
+.ubuntu-island-commute { padding: 6px 14px 4px; spacing: 2px; }
 .ubuntu-island-commute-heading { spacing: 8px; }
-.ubuntu-island-commute-summary { spacing: 12px; }
-.ubuntu-island-commute-driving { padding: 11px; border-radius: 15px; color: #ffae96; background-gradient-direction: vertical; background-gradient-start: rgba(224,86,59,0.28); background-gradient-end: rgba(224,86,59,0.08); border: 1px solid rgba(240,161,141,0.28); box-shadow: inset 0 1px 0 rgba(255,212,198,0.10); }
-.ubuntu-island-commute-duration { spacing: 0; }
-.ubuntu-island-commute-estimate { spacing: 6px; }
-.ubuntu-island-commute-eta { font-size: 32pt; font-weight: 500; color: #b4d8f6; font-feature-settings: "tnum"; }
-.ubuntu-island-commute-unit { font-size: 12pt; color: #b7bbc5; padding-bottom: 7px; }
-.ubuntu-island-commute-caption { color: #b7bbc5; font-size: 9pt; }
-.ubuntu-island-commute-distance { color: #b4d8f6; font-size: 9pt; }
-.ubuntu-island-commute-arrival { spacing: 1px; padding-left: 14px; border-left: 1px solid rgba(235,239,255,0.12); }
-.ubuntu-island-commute-eyebrow { color: #b7bbc5; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }
-.ubuntu-island-commute-time { color: #eceef2; font-size: 15pt; font-weight: 500; font-feature-settings: "tnum"; }
-.ubuntu-island-commute-journey { spacing: 7px; }
-.ubuntu-island-commute-endpoint { spacing: 7px; padding: 3px 9px; border-radius: 8px; background-color: rgba(117,174,224,0.10); border: 1px solid rgba(180,216,246,0.22); }
-.ubuntu-island-commute-endpoint-to { background-color: rgba(224,86,59,0.14); border-color: rgba(240,161,141,0.28); }
+.ubuntu-island-commute-title { color: #f1f3f7; font-size: 10.5pt; font-weight: 700; text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
+.ubuntu-island-commute-estimate-block { spacing: 1px; }
+.ubuntu-island-commute-eyebrow { color: #b7bbc5; font-size: 7.5pt; font-weight: 700; letter-spacing: 1px; }
+.ubuntu-island-commute-arrive { color: #f6f7fa; font-size: 22pt; font-weight: 800; font-feature-settings: "tnum"; text-shadow: 0 2px 10px rgba(0,0,0,0.55); }
+.ubuntu-island-commute-estimate { spacing: 4px; }
+.ubuntu-island-commute-eta { font-size: 10.5pt; font-weight: 700; color: #eceef2; font-feature-settings: "tnum"; text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
+.ubuntu-island-commute-unit, .ubuntu-island-commute-distance { font-size: 10pt; color: #c3c8d2; font-feature-settings: "tnum"; text-shadow: 0 1px 6px rgba(0,0,0,0.55); }
+.ubuntu-island-commute-journey { spacing: 6px; padding: 3px 10px; margin-top: 3px; border-radius: 11px; background-color: rgba(10,12,16,0.5); }
 .ubuntu-island-commute-stop { width: 5px; height: 5px; border: 1px solid #b4d8f6; border-radius: 4px; }
 .ubuntu-island-commute-stop-to { background-color: #ffae96; border-color: #ffae96; }
-.ubuntu-island-commute-route-line { min-width: 12px; height: 2px; border-radius: 1px; background-gradient-direction: horizontal; background-gradient-start: rgba(141,194,237,0.60); background-gradient-end: rgba(240,161,141,0.78); }
-.ubuntu-island-commute-origin { font-size: 10pt; color: #b4d8f6; }
-.ubuntu-island-commute-destination { font-size: 10pt; font-weight: 600; color: #ffbdab; }
+.ubuntu-island-commute-origin { font-size: 9.5pt; color: #c9d9ea; }
+.ubuntu-island-commute-destination { font-size: 9.5pt; font-weight: 600; color: #ffc4b4; }
+.ubuntu-island-commute-arrow { color: #8b91a0; }
+.ubuntu-island-commute-pin { width: 8px; height: 8px; border-radius: 6px; background-color: #1d2027; border: 2px solid #dfe3ea; }
+.ubuntu-island-commute-pin-to { width: 10px; height: 10px; border-radius: 9px; background-color: #ff8a6b; border: 3px solid rgba(255,138,107,0.35); }
+.ubuntu-island-commute-map-credit { padding: 0 3px; border-radius: 4px; }
+.ubuntu-island-commute-map-credit:hover, .ubuntu-island-commute-map-credit:focus { background-color: rgba(225,230,240,0.14); }
+.ubuntu-island-commute-map-credit-label { color: #aeb4c1; font-size: 7.5pt; }
 .ubuntu-island-commute-feedback { spacing: 6px; padding: 3px 1px; }
 .ubuntu-island-commute-feedback-estimate .ubuntu-island-commute-status, .ubuntu-island-commute-feedback-estimate StIcon { color: #efca7a; }
 .ubuntu-island-commute-feedback-live .ubuntu-island-commute-status, .ubuntu-island-commute-feedback-live StIcon { color: #90d5b6; }

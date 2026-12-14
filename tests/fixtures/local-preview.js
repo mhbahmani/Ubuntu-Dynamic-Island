@@ -13,6 +13,7 @@ import {formatRate} from './services/proc.js';
 import {TAB_MAX_WIDTH, REGULAR_HEIGHT, GROWING_PAGES} from './ui/card.js';
 import {agentIcon} from './ui/agent-icon.js';
 import {sampleDevices, sampleAgents, sampleCalendar, sampleNotifications, postNotification} from './preview-data.js';
+import {sampleMapTiles} from './sample-map-tiles.js';
 import {THEMES, THEME_IDS, themeAccent} from './services/appearance.js';
 import {notchTime} from './services/notch-model.js';
 import {applyPreviewSettings} from './preview-settings.js';
@@ -493,6 +494,13 @@ export default class Preview extends UbuntuIsland {
             this._settings.set_boolean('pill-show-network', true);
             this._renderSystem(state);
         }
+    }
+
+    // Sample previews draw the Commute map from offline sample tiles.
+    _syncRouteMap() {
+        if (this._routeMap && !this._routeMap._tiles && GLib.getenv('ISLAND_PREVIEW_LIVE') !== '1')
+            this._routeMap._tiles = sampleMapTiles;
+        super._syncRouteMap();
     }
 
     async _checkCommute() {

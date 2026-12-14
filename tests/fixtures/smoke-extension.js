@@ -1,6 +1,7 @@
 import {delay, moveToControl, waitFor} from './native-input.js';
 import {formatTime} from './services/format.js';
 import {coverContent} from './services/art.js';
+import {sampleMapTiles} from './sample-map-tiles.js';
 import {THEME_IDS} from './services/themes.js';
 import {formatRate} from './services/proc.js';
 // Runs only in the temporary Shell created by tests/smoke.py.
@@ -31,6 +32,13 @@ export default class Smoke extends UbuntuIsland {
         this.getSettings().set_boolean('enable-agents', true);
         super.enable();
         this._smoke().catch(error => console.error(`[Island Smoke] FAIL ${error.message}: ${error.stack}`));
+    }
+
+    // The Commute map uses offline sample tiles; the smoke test never
+    // contacts the tile server.
+    _syncRouteMap() {
+        if (this._routeMap && !this._routeMap._tiles) this._routeMap._tiles = sampleMapTiles;
+        super._syncRouteMap();
     }
 
     async _capture(name) {
@@ -1006,8 +1014,16 @@ export default class Smoke extends UbuntuIsland {
         assert(this._card._commuteView.eta.text === '32' && this._card._commuteView.unit.text === 'min', 'Commute estimate failed to render');
         assert(!this._card._commuteView.status.visible && this._card._commuteView.statusInfo.accessible_name === 'Live traffic freshness not confirmed', 'Commute traffic icon lost its explanation');
         assert(this._card._commuteView.name.get_parent().get_n_children() === 2, 'Redundant Commute heading controls remain');
-        await this._capture('commute');
         const commute = this._card._commuteView;
+        for (let i = 0; i < 100 && !commute.map.visible; i++) await delay(20);
+        assert(commute.map.visible && commute.map.content && commute.mapCredit.visible && commute.mapCredit.mapped,
+            'Commute map or its OpenStreetMap attribution missing');
+        assert(commute.pins.every(pin => pin.visible && pin._islandFraction), 'Commute map pins missing');
+        const [mapX] = commute.map.get_transformed_position(), [mapWidth, mapHeight] = commute.map.get_transformed_size();
+        const [stageX] = commute.main.get_transformed_position(), [stageWidth] = commute.main.get_transformed_size();
+        assert(Math.abs(mapWidth / mapHeight - 4 / 3) < 0.02 && Math.abs(mapX + mapWidth - stageX - stageWidth) <= 1,
+            'Commute map is not a 4:3 image on the right edge');
+        await this._capture('commute');
         assert(this._island.actor.height === standardTabHeight, 'Commute height differs from the other tabs');
         assert(navigationTop() === standardNavigationTop, 'Switching to Commute moved navigation');
         const readyCommute = this._states.commute;
@@ -1040,9 +1056,10 @@ export default class Smoke extends UbuntuIsland {
             commute.open.grab_key_focus();
             commute.render(readyCommute);
             assert(global.stage.key_focus === commute.open, 'Commute update lost keyboard focus');
-            await clickRouteActor(commute.driving);
+            await clickRouteActor(commute.arrival);
             await clickRouteActor(commute.eta);
-            assert(routeOpens === 0, 'Car or ETA still acts as a hidden route button');
+            await clickRouteActor(commute.map);
+            assert(routeOpens === 0, 'Arrival, ETA or the map acts as a hidden route button');
             await clickRouteActor(commute.open);
             assert(routeOpens === 1, 'Open route button did not activate');
             commute.render({...readyCommute, data: null, status: 'loading'});
@@ -1124,7 +1141,6 @@ export default class Smoke extends UbuntuIsland {
                 destinationName: 'A very long destination name across the city'}});
         await this._capture('commute-large-text');
         checkCommuteBounds(false);
-        assert(commute.summary.vertical, 'Long Commute estimate did not stack at enlarged text');
         assert(!commute.arrival.clutter_text.get_layout().is_ellipsized(), 'Commute arrival was truncated');
         assert(this._island.actor.height === standardTabHeight, 'Enlarged Commute resized the tabs');
         const largeTextNavigationTop = navigationTop();
@@ -1151,7 +1167,7 @@ export default class Smoke extends UbuntuIsland {
         assert(this._island.actor.height === standardTabHeight, 'Commute error resized the tabs');
         commute.render({});
         await this._capture('commute-empty');
-        assert(commute.configure.visible && commute.configure.reactive && !commute.summary.visible,
+        assert(commute.configure.visible && commute.configure.reactive && !commute.estimateBlock.visible && !commute.map.visible,
             'Empty Commute has no setup action');
         commute.render(readyCommute);
         const fixedRoute = JSON.parse(this._settings.get_string('commute-routes'))[0];

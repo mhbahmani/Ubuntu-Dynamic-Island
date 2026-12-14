@@ -1,11 +1,18 @@
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 
-// Media page layout: the first child is the side artwork, a square as tall as
-// the page and pinned to its right edge; it never affects the page size.
-// The remaining children (the player and its secondary views) fill the page.
+// Page layout with a side image: the first child (the media cover, the
+// Commute map) is as tall as the page at `aspect` (width / height), pinned to
+// its right edge; it never affects the page size. The remaining children (the
+// page and its secondary views) fill the page.
 export const SideArtLayout = GObject.registerClass(
 class SideArtLayout extends Clutter.LayoutManager {
+    _init(params = {}) {
+        const {aspect = 1, ...rest} = params;
+        super._init(rest);
+        this.aspect = aspect;
+    }
+
     _content(container) {
         return container.get_children().slice(1).filter(child => child.visible);
     }
@@ -36,17 +43,41 @@ class SideArtLayout extends Clutter.LayoutManager {
         if (art?.visible) {
             // The fade is baked into the pixels, so the cover stays on the
             // right (unmirrored) in either text direction.
-            const side = Math.round(Math.min(width, height));
+            const artHeight = Math.round(Math.min(height, width / this.aspect));
+            const artWidth = Math.round(artHeight * this.aspect);
             const artBox = new Clutter.ActorBox();
-            artBox.x1 = Math.round(width - side);
-            artBox.x2 = artBox.x1 + side;
+            artBox.x1 = Math.round(width - artWidth);
+            artBox.x2 = artBox.x1 + artWidth;
             artBox.y1 = 0;
-            artBox.y2 = side;
+            artBox.y2 = artHeight;
             art.allocate(artBox);
         }
         const childBox = new Clutter.ActorBox();
         childBox.set_origin(0, 0);
         childBox.set_size(width, height);
         for (const child of content) if (child.visible) child.allocate(childBox);
+    }
+});
+
+// Markers over a map image: each child is centred on its `_islandFraction`
+// ({x, y} within the image, from services/route-map-model.js).
+export const PinLayout = GObject.registerClass(
+class PinLayout extends Clutter.LayoutManager {
+    vfunc_get_preferred_width() { return [0, 0]; }
+    vfunc_get_preferred_height() { return [0, 0]; }
+    vfunc_allocate(container, box) {
+        const width = box.get_width(), height = box.get_height();
+        const childBox = new Clutter.ActorBox();
+        for (const child of container.get_children()) {
+            const fraction = child._islandFraction;
+            if (!child.visible || !fraction) continue;
+            const [, childWidth] = child.get_preferred_width(-1);
+            const [, childHeight] = child.get_preferred_height(-1);
+            childBox.x1 = Math.round(box.x1 + fraction.x * width - childWidth / 2);
+            childBox.y1 = Math.round(box.y1 + fraction.y * height - childHeight / 2);
+            childBox.x2 = childBox.x1 + childWidth;
+            childBox.y2 = childBox.y1 + childHeight;
+            child.allocate(childBox);
+        }
     }
 });

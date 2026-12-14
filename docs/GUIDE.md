@@ -24,7 +24,7 @@ In **Preferences → Weather**, start typing a city and pick it from the list th
 
 The Weather tab paints the current conditions as a sky: drifting clouds, the sun or moon, and rain or snow. Clouds drift and rain slants with the reported wind, and the sky keeps its place and moves on with the clock while you are on other tabs. Clear nights sometimes show a flaring star or a meteor. **Sky motion** chooses Off, a few seconds when opened, or while visible (the default). The tab shows the active source and marks cached results when stale.
 
-In **Preferences → Commute**, add a driving route and choose a provider and any backups. Each provider used receives the route endpoints. The map uses OpenStreetMap tiles and explicit searches use Nominatim. Starting from your current location requires GeoClue permission. If a fix fails, you can choose the saved start.
+In **Preferences → Commute**, add a driving route and choose a provider and any backups. Each provider used receives the route endpoints. The map uses OpenStreetMap tiles and explicit searches use Nominatim. Starting from your current location requires GeoClue permission. If a fix fails, you can choose the saved start. The Commute tab leads with your arrival time over a map of the route, loaded from OpenStreetMap only while the tab is open. Routes that start at your current location show only the destination area. Turn the map off with **Show map**.
 
 Balad offers keyless routing with unverified traffic freshness. Mapbox and Neshan support traffic estimates using your own key. Other providers can return baseline travel times. **Validate & save** checks a key using public landmarks and stores it in the desktop keyring. The tab names the provider that supplied the estimate.
 

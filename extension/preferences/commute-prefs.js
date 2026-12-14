@@ -35,6 +35,9 @@ export function commutePreferences(settings, window, dependencies = {}) {
     group.add(openWith);
     const fallback = new Adw.SwitchRow({title: 'Use backup routing sources', subtitle: 'May send endpoints to multiple providers. Public OSRM hosts share infrastructure.'});
     settings.bind('commute-fallback', fallback, 'active', Gio.SettingsBindFlags.DEFAULT); group.add(fallback);
+    const showMap = new Adw.SwitchRow({title: 'Show map',
+        subtitle: 'Loads OpenStreetMap tiles for the selected route while the Commute tab is open. Routes from your current location show only the destination area.'});
+    settings.bind('commute-show-map', showMap, 'active', Gio.SettingsBindFlags.DEFAULT); group.add(showMap);
     const priority = new Adw.PreferencesGroup({title: 'Provider priority',
         description: 'Default: Balad, then Mapbox if configured. Public OSRM is a last resort in Automatic when no Mapbox token is stored. Reorder below or choose a preferred source. Balad traffic freshness is unverified.'});
     const priorityRows = [];

@@ -11,6 +11,8 @@ import {LyricsService} from './services/lyrics.js';
 import {migrateArrowStyle, migrateOfflineMode} from './services/notch-model.js';
 import {migrateCalendarSettings, migrateNotchDates, todayDay} from './services/calendar-model.js';
 import {CommuteService} from './services/commute.js';
+import {RouteMap} from './services/route-map.js';
+import {routeMapPoints} from './services/route-map-model.js';
 import {WeatherService} from './services/weather.js';
 import {NotificationsService} from './services/notifications.js';
 import {PEEK_MS, shouldPeek} from './services/notifications-model.js';
@@ -169,13 +171,17 @@ export default class UbuntuIsland extends Extension {
                 this._card._weatherView?.render(this._states.weather)));
         }
 
-        if (this._settings.get_boolean('enable-commute'))
+        if (this._settings.get_boolean('enable-commute')) {
+            this._routeMap = new RouteMap(map => { if (this._enabled) this._card._commuteView?.renderMap(map); });
             this._commute = new CommuteService(this._settings, state => {
                 if (!this._enabled) return;
                 this._states.commute = state;
                 this._card._commuteView?.render(state);
                 this._renderPill();
+                this._syncRouteMap();
             });
+            this._settingsIds.push(this._settings.connect('changed::commute-show-map', () => this._syncRouteMap()));
+        }
         if (this._settings.get_boolean('enable-agents')) {
             this._agentWindows = new AgentWindows(() => this._card?._agentsView?.render(this._states.agents));
             this._agentWindows.setActive(Boolean(this._card._agentsView?.actor.mapped));
@@ -541,6 +547,19 @@ export default class UbuntuIsland extends Extension {
             (this._island.expanded && !this._card?.quickAskOpen && this._card?._page === 'commute' && this._card.actor.mapped) ||
             (!this._island.expanded && this._settings.get_boolean('pill-show-commute')))));
         this._card?._weatherView?.scene.setActive(active);
+        this._syncRouteMap();
+    }
+
+    // The Commute map loads only while its tab is on screen and online (the
+    // tile policy forbids prefetching); hiding it cancels outstanding tiles.
+    _syncRouteMap() {
+        if (!this._routeMap) return;
+        const visible = Boolean(this._states?.connection === 'online' && this._island?.expanded && !this._card?.quickAskOpen &&
+            this._card?._page === 'commute' && this._card.actor.mapped);
+        const points = routeMapPoints(this._states?.commute?.route);
+        if (!this._settings.get_boolean('commute-show-map') || !points.length) this._routeMap.clear();
+        else if (visible) this._routeMap.show(points, St.ThemeContext.get_for_stage(global.stage).scale_factor);
+        else this._routeMap.cancel();
     }
 
     _syncCalendarEvents(refresh = false) {
@@ -846,6 +865,8 @@ export default class UbuntuIsland extends Extension {
         this._art?.destroy();
         this._commute?.stop();
         this._commute = null;
+        this._routeMap?.stop();
+        this._routeMap = null;
         this._weather?.stop();
         this._weather = null;
         this._system = this._media = this._bluetooth = this._audio = this._art = null;

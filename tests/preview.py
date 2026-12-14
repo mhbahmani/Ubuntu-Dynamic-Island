@@ -96,6 +96,7 @@ def main():
     shutil.copy2(source / 'tests/fixtures/native-input.js', extension / 'native-input.js')
     shutil.copy2(source / 'tests/fixtures/local-preview.js', extension / 'extension.js')
     shutil.copy2(source / 'tests/fixtures/preview-data.js', extension / 'preview-data.js')
+    shutil.copy2(source / 'tests/fixtures/sample-map-tiles.js', extension / 'sample-map-tiles.js')
     shutil.copy2(source / 'tests/fixtures/preview-settings.js', extension / 'preview-settings.js')
     shutil.copy2(source / 'tests/fixtures/motion-check.js', extension / 'motion-check.js')
     shutil.copy2(source / 'tests/fixtures/local-preferences.mjs', extension / 'local-preferences.mjs')
