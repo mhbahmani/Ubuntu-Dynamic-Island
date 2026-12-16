@@ -75,6 +75,15 @@ export function themeBlock(theme) {
         `${sel('.ubuntu-island-seal:hover', '.ubuntu-island-agent-primary:hover', '.ubuntu-island-agent-primary:focus',
             '.ubuntu-island-quick-ask-send:hover')} { background-color: ${theme.strongHover}; }`,
         `${sel('.ubuntu-island-seal:active', '.ubuntu-island-agent-primary:active')} { background-color: ${theme.strongPressed}; }`,
+        // Commute: the destination, its pin, the route dots and Open route take
+        // the theme; the start stays neutral so the direction reads at a glance.
+        `${sel('.ubuntu-island-commute-primary')} { background-color: ${theme.strong}; border-color: ${rgba(surface, 0.26)}; }`,
+        `${sel('.ubuntu-island-commute-primary:hover')} { background-color: ${theme.strongHover}; }`,
+        `${sel('.ubuntu-island-commute-primary:active')} { background-color: ${theme.strongPressed}; }`,
+        `${sel('.ubuntu-island-commute-primary:disabled')} { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }`,
+        `${sel('.ubuntu-island-commute-destination', '.ubuntu-island-commute-map-label-to')} { color: ${accent}; }`,
+        `${sel('.ubuntu-island-commute-stop-to', '.ubuntu-island-commute-route-dot')} { background-color: ${accent}; border-color: ${accent}; }`,
+        `${sel('.ubuntu-island-commute-pin-to')} { background-color: ${accent}; box-shadow: 0 0 0 4px ${rgba(checked, 0.3)}; }`,
         // Switch on: the strong fill keeps the light knob readable.
         `${sel('.ubuntu-island-switch:checked')} { background-color: ${theme.strong}; }`,
         `${sel('.slider')} { -barlevel-active-background-color: ${accent}; -barlevel-overdrive-color: ${accent}; }`,

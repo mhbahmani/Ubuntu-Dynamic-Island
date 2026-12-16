@@ -486,8 +486,13 @@
 .ubuntu-island-commute-origin { font-size: 9.5pt; color: #c9d9ea; }
 .ubuntu-island-commute-destination { font-size: 9.5pt; font-weight: 600; color: #ffc4b4; }
 .ubuntu-island-commute-arrow { color: #8b91a0; }
-.ubuntu-island-commute-pin { width: 8px; height: 8px; border-radius: 6px; background-color: #1d2027; border: 2px solid #dfe3ea; }
-.ubuntu-island-commute-pin-to { width: 10px; height: 10px; border-radius: 9px; background-color: #ff8a6b; border: 3px solid rgba(255,138,107,0.35); }
+/* Start: a neutral ring. Destination: a filled theme-accent pin with a light
+   rim and halo. Dots between them brighten toward the destination. */
+.ubuntu-island-commute-pin { width: 8px; height: 8px; border-radius: 7px; background-color: #1d2027; border: 2px solid #e6e9ef; }
+.ubuntu-island-commute-pin-to { width: 10px; height: 10px; border-radius: 9px; background-color: #ff8a6b; border: 2px solid #ffffff; box-shadow: 0 0 0 4px rgba(255,138,107,0.3); }
+.ubuntu-island-commute-route-dot { width: 3px; height: 3px; border-radius: 2px; background-color: #ff8a6b; }
+.ubuntu-island-commute-map-label { font-size: 8pt; font-weight: 600; color: #e6e9ef; padding: 1px 6px; border-radius: 6px; background-color: rgba(10,12,16,0.72); }
+.ubuntu-island-commute-map-label-to { color: #ffb39d; }
 .ubuntu-island-commute-map-credit { padding: 0 3px; border-radius: 4px; }
 .ubuntu-island-commute-map-credit:hover, .ubuntu-island-commute-map-credit:focus { background-color: rgba(225,230,240,0.14); }
 .ubuntu-island-commute-map-credit-label { color: #aeb4c1; font-size: 7.5pt; }
@@ -564,6 +569,13 @@
 .ubuntu-island-theme-graphite .ubuntu-island-seal { border-color: rgba(235,239,255,0.26); }
 .ubuntu-island-theme-graphite .ubuntu-island-seal:hover, .ubuntu-island-theme-graphite .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-graphite .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-graphite .ubuntu-island-quick-ask-send:hover { background-color: #b8482b; }
 .ubuntu-island-theme-graphite .ubuntu-island-seal:active, .ubuntu-island-theme-graphite .ubuntu-island-agent-primary:active { background-color: #943a23; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-primary { background-color: #a94228; border-color: rgba(235,239,255,0.26); }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-primary:hover { background-color: #b8482b; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-primary:active { background-color: #943a23; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-destination, .ubuntu-island-theme-graphite .ubuntu-island-commute-map-label-to { color: #f07a5c; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-stop-to, .ubuntu-island-theme-graphite .ubuntu-island-commute-route-dot { background-color: #f07a5c; border-color: #f07a5c; }
+.ubuntu-island-theme-graphite .ubuntu-island-commute-pin-to { background-color: #f07a5c; box-shadow: 0 0 0 4px rgba(240,122,92,0.3); }
 .ubuntu-island-theme-graphite .ubuntu-island-switch:checked { background-color: #a94228; }
 .ubuntu-island-theme-graphite .slider { -barlevel-active-background-color: #f07a5c; -barlevel-overdrive-color: #f07a5c; }
 .ubuntu-island-theme-graphite .ubuntu-island-output-active { background-color: rgba(240,122,92,0.2); border-color: #f07a5c; }
@@ -610,6 +622,13 @@
 .ubuntu-island-theme-ocean .ubuntu-island-seal { border-color: rgba(149,209,246,0.26); }
 .ubuntu-island-theme-ocean .ubuntu-island-seal:hover, .ubuntu-island-theme-ocean .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-ocean .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-ocean .ubuntu-island-quick-ask-send:hover { background-color: #2674a3; }
 .ubuntu-island-theme-ocean .ubuntu-island-seal:active, .ubuntu-island-theme-ocean .ubuntu-island-agent-primary:active { background-color: #1e5b80; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-primary { background-color: #236a95; border-color: rgba(149,209,246,0.26); }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-primary:hover { background-color: #2674a3; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-primary:active { background-color: #1e5b80; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-destination, .ubuntu-island-theme-ocean .ubuntu-island-commute-map-label-to { color: #4fb3f0; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-stop-to, .ubuntu-island-theme-ocean .ubuntu-island-commute-route-dot { background-color: #4fb3f0; border-color: #4fb3f0; }
+.ubuntu-island-theme-ocean .ubuntu-island-commute-pin-to { background-color: #4fb3f0; box-shadow: 0 0 0 4px rgba(79,179,240,0.3); }
 .ubuntu-island-theme-ocean .ubuntu-island-switch:checked { background-color: #236a95; }
 .ubuntu-island-theme-ocean .slider { -barlevel-active-background-color: #4fb3f0; -barlevel-overdrive-color: #4fb3f0; }
 .ubuntu-island-theme-ocean .ubuntu-island-output-active { background-color: rgba(79,179,240,0.2); border-color: #4fb3f0; }
@@ -656,6 +675,13 @@
 .ubuntu-island-theme-forest .ubuntu-island-seal { border-color: rgba(149,226,185,0.26); }
 .ubuntu-island-theme-forest .ubuntu-island-seal:hover, .ubuntu-island-theme-forest .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-forest .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-forest .ubuntu-island-quick-ask-send:hover { background-color: #237e4c; }
 .ubuntu-island-theme-forest .ubuntu-island-seal:active, .ubuntu-island-theme-forest .ubuntu-island-agent-primary:active { background-color: #195c38; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-primary { background-color: #1f7044; border-color: rgba(149,226,185,0.26); }
+.ubuntu-island-theme-forest .ubuntu-island-commute-primary:hover { background-color: #237e4c; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-primary:active { background-color: #195c38; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-destination, .ubuntu-island-theme-forest .ubuntu-island-commute-map-label-to { color: #4fcf8a; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-stop-to, .ubuntu-island-theme-forest .ubuntu-island-commute-route-dot { background-color: #4fcf8a; border-color: #4fcf8a; }
+.ubuntu-island-theme-forest .ubuntu-island-commute-pin-to { background-color: #4fcf8a; box-shadow: 0 0 0 4px rgba(79,207,138,0.3); }
 .ubuntu-island-theme-forest .ubuntu-island-switch:checked { background-color: #1f7044; }
 .ubuntu-island-theme-forest .slider { -barlevel-active-background-color: #4fcf8a; -barlevel-overdrive-color: #4fcf8a; }
 .ubuntu-island-theme-forest .ubuntu-island-output-active { background-color: rgba(79,207,138,0.2); border-color: #4fcf8a; }
@@ -702,6 +728,13 @@
 .ubuntu-island-theme-ember .ubuntu-island-seal { border-color: rgba(255,185,148,0.26); }
 .ubuntu-island-theme-ember .ubuntu-island-seal:hover, .ubuntu-island-theme-ember .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-ember .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-ember .ubuntu-island-quick-ask-send:hover { background-color: #ab5528; }
 .ubuntu-island-theme-ember .ubuntu-island-seal:active, .ubuntu-island-theme-ember .ubuntu-island-agent-primary:active { background-color: #884420; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-primary { background-color: #9d4e25; border-color: rgba(255,185,148,0.26); }
+.ubuntu-island-theme-ember .ubuntu-island-commute-primary:hover { background-color: #ab5528; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-primary:active { background-color: #884420; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-destination, .ubuntu-island-theme-ember .ubuntu-island-commute-map-label-to { color: #ff8a4c; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-stop-to, .ubuntu-island-theme-ember .ubuntu-island-commute-route-dot { background-color: #ff8a4c; border-color: #ff8a4c; }
+.ubuntu-island-theme-ember .ubuntu-island-commute-pin-to { background-color: #ff8a4c; box-shadow: 0 0 0 4px rgba(255,138,76,0.3); }
 .ubuntu-island-theme-ember .ubuntu-island-switch:checked { background-color: #9d4e25; }
 .ubuntu-island-theme-ember .slider { -barlevel-active-background-color: #ff8a4c; -barlevel-overdrive-color: #ff8a4c; }
 .ubuntu-island-theme-ember .ubuntu-island-output-active { background-color: rgba(255,138,76,0.2); border-color: #ff8a4c; }
@@ -748,6 +781,13 @@
 .ubuntu-island-theme-lagoon .ubuntu-island-seal { border-color: rgba(140,230,222,0.26); }
 .ubuntu-island-theme-lagoon .ubuntu-island-seal:hover, .ubuntu-island-theme-lagoon .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-lagoon .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-lagoon .ubuntu-island-quick-ask-send:hover { background-color: #1d7e75; }
 .ubuntu-island-theme-lagoon .ubuntu-island-seal:active, .ubuntu-island-theme-lagoon .ubuntu-island-agent-primary:active { background-color: #155b55; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-primary { background-color: #1a7068; border-color: rgba(140,230,222,0.26); }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-primary:hover { background-color: #1d7e75; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-primary:active { background-color: #155b55; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-destination, .ubuntu-island-theme-lagoon .ubuntu-island-commute-map-label-to { color: #3fd6c8; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-stop-to, .ubuntu-island-theme-lagoon .ubuntu-island-commute-route-dot { background-color: #3fd6c8; border-color: #3fd6c8; }
+.ubuntu-island-theme-lagoon .ubuntu-island-commute-pin-to { background-color: #3fd6c8; box-shadow: 0 0 0 4px rgba(63,214,200,0.3); }
 .ubuntu-island-theme-lagoon .ubuntu-island-switch:checked { background-color: #1a7068; }
 .ubuntu-island-theme-lagoon .slider { -barlevel-active-background-color: #3fd6c8; -barlevel-overdrive-color: #3fd6c8; }
 .ubuntu-island-theme-lagoon .ubuntu-island-output-active { background-color: rgba(63,214,200,0.2); border-color: #3fd6c8; }
@@ -794,6 +834,13 @@
 .ubuntu-island-theme-amethyst .ubuntu-island-seal { border-color: rgba(211,186,255,0.26); }
 .ubuntu-island-theme-amethyst .ubuntu-island-seal:hover, .ubuntu-island-theme-amethyst .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-amethyst .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-amethyst .ubuntu-island-quick-ask-send:hover { background-color: #743ed2; }
 .ubuntu-island-theme-amethyst .ubuntu-island-seal:active, .ubuntu-island-theme-amethyst .ubuntu-island-agent-primary:active { background-color: #5f2bba; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-primary { background-color: #6a30cf; border-color: rgba(211,186,255,0.26); }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-primary:hover { background-color: #743ed2; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-primary:active { background-color: #5f2bba; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-destination, .ubuntu-island-theme-amethyst .ubuntu-island-commute-map-label-to { color: #b68cff; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-stop-to, .ubuntu-island-theme-amethyst .ubuntu-island-commute-route-dot { background-color: #b68cff; border-color: #b68cff; }
+.ubuntu-island-theme-amethyst .ubuntu-island-commute-pin-to { background-color: #b68cff; box-shadow: 0 0 0 4px rgba(182,140,255,0.3); }
 .ubuntu-island-theme-amethyst .ubuntu-island-switch:checked { background-color: #6a30cf; }
 .ubuntu-island-theme-amethyst .slider { -barlevel-active-background-color: #b68cff; -barlevel-overdrive-color: #b68cff; }
 .ubuntu-island-theme-amethyst .ubuntu-island-output-active { background-color: rgba(182,140,255,0.2); border-color: #b68cff; }
@@ -840,6 +887,13 @@
 .ubuntu-island-theme-berry .ubuntu-island-seal { border-color: rgba(255,169,206,0.26); }
 .ubuntu-island-theme-berry .ubuntu-island-seal:hover, .ubuntu-island-theme-berry .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-berry .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-berry .ubuntu-island-quick-ask-send:hover { background-color: #c42e70; }
 .ubuntu-island-theme-berry .ubuntu-island-seal:active, .ubuntu-island-theme-berry .ubuntu-island-agent-primary:active { background-color: #a1265c; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-primary { background-color: #b62b68; border-color: rgba(255,169,206,0.26); }
+.ubuntu-island-theme-berry .ubuntu-island-commute-primary:hover { background-color: #c42e70; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-primary:active { background-color: #a1265c; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-destination, .ubuntu-island-theme-berry .ubuntu-island-commute-map-label-to { color: #ff6fae; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-stop-to, .ubuntu-island-theme-berry .ubuntu-island-commute-route-dot { background-color: #ff6fae; border-color: #ff6fae; }
+.ubuntu-island-theme-berry .ubuntu-island-commute-pin-to { background-color: #ff6fae; box-shadow: 0 0 0 4px rgba(255,111,174,0.3); }
 .ubuntu-island-theme-berry .ubuntu-island-switch:checked { background-color: #b62b68; }
 .ubuntu-island-theme-berry .slider { -barlevel-active-background-color: #ff6fae; -barlevel-overdrive-color: #ff6fae; }
 .ubuntu-island-theme-berry .ubuntu-island-output-active { background-color: rgba(255,111,174,0.2); border-color: #ff6fae; }
@@ -886,6 +940,13 @@
 .ubuntu-island-theme-midnight .ubuntu-island-seal { border-color: rgba(185,196,255,0.26); }
 .ubuntu-island-theme-midnight .ubuntu-island-seal:hover, .ubuntu-island-theme-midnight .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-midnight .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-midnight .ubuntu-island-quick-ask-send:hover { background-color: #3e56d2; }
 .ubuntu-island-theme-midnight .ubuntu-island-seal:active, .ubuntu-island-theme-midnight .ubuntu-island-agent-primary:active { background-color: #2b42ba; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-primary { background-color: #3049cf; border-color: rgba(185,196,255,0.26); }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-primary:hover { background-color: #3e56d2; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-primary:active { background-color: #2b42ba; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-destination, .ubuntu-island-theme-midnight .ubuntu-island-commute-map-label-to { color: #8a9cff; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-stop-to, .ubuntu-island-theme-midnight .ubuntu-island-commute-route-dot { background-color: #8a9cff; border-color: #8a9cff; }
+.ubuntu-island-theme-midnight .ubuntu-island-commute-pin-to { background-color: #8a9cff; box-shadow: 0 0 0 4px rgba(138,156,255,0.3); }
 .ubuntu-island-theme-midnight .ubuntu-island-switch:checked { background-color: #3049cf; }
 .ubuntu-island-theme-midnight .slider { -barlevel-active-background-color: #8a9cff; -barlevel-overdrive-color: #8a9cff; }
 .ubuntu-island-theme-midnight .ubuntu-island-output-active { background-color: rgba(138,156,255,0.2); border-color: #8a9cff; }
@@ -932,6 +993,13 @@
 .ubuntu-island-theme-aurora .ubuntu-island-seal { border-color: rgba(158,240,220,0.26); }
 .ubuntu-island-theme-aurora .ubuntu-island-seal:hover, .ubuntu-island-theme-aurora .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-aurora .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-aurora .ubuntu-island-quick-ask-send:hover { background-color: #1d7e67; }
 .ubuntu-island-theme-aurora .ubuntu-island-seal:active, .ubuntu-island-theme-aurora .ubuntu-island-agent-primary:active { background-color: #155b4a; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-primary { background-color: #1a705b; border-color: rgba(158,240,220,0.26); }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-primary:hover { background-color: #1d7e67; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-primary:active { background-color: #155b4a; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-destination, .ubuntu-island-theme-aurora .ubuntu-island-commute-map-label-to { color: #5ee6c5; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-stop-to, .ubuntu-island-theme-aurora .ubuntu-island-commute-route-dot { background-color: #5ee6c5; border-color: #5ee6c5; }
+.ubuntu-island-theme-aurora .ubuntu-island-commute-pin-to { background-color: #5ee6c5; box-shadow: 0 0 0 4px rgba(94,230,197,0.3); }
 .ubuntu-island-theme-aurora .ubuntu-island-switch:checked { background-color: #1a705b; }
 .ubuntu-island-theme-aurora .slider { -barlevel-active-background-color: #5ee6c5; -barlevel-overdrive-color: #5ee6c5; }
 .ubuntu-island-theme-aurora .ubuntu-island-output-active { background-color: rgba(94,230,197,0.2); border-color: #5ee6c5; }
@@ -978,6 +1046,13 @@
 .ubuntu-island-theme-sunset .ubuntu-island-seal { border-color: rgba(255,200,157,0.26); }
 .ubuntu-island-theme-sunset .ubuntu-island-seal:hover, .ubuntu-island-theme-sunset .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-sunset .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-sunset .ubuntu-island-quick-ask-send:hover { background-color: #a35d26; }
 .ubuntu-island-theme-sunset .ubuntu-island-seal:active, .ubuntu-island-theme-sunset .ubuntu-island-agent-primary:active { background-color: #80491e; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-primary { background-color: #955523; border-color: rgba(255,200,157,0.26); }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-primary:hover { background-color: #a35d26; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-primary:active { background-color: #80491e; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-destination, .ubuntu-island-theme-sunset .ubuntu-island-commute-map-label-to { color: #ffa45c; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-stop-to, .ubuntu-island-theme-sunset .ubuntu-island-commute-route-dot { background-color: #ffa45c; border-color: #ffa45c; }
+.ubuntu-island-theme-sunset .ubuntu-island-commute-pin-to { background-color: #ffa45c; box-shadow: 0 0 0 4px rgba(255,164,92,0.3); }
 .ubuntu-island-theme-sunset .ubuntu-island-switch:checked { background-color: #955523; }
 .ubuntu-island-theme-sunset .slider { -barlevel-active-background-color: #ffa45c; -barlevel-overdrive-color: #ffa45c; }
 .ubuntu-island-theme-sunset .ubuntu-island-output-active { background-color: rgba(255,164,92,0.2); border-color: #ffa45c; }
@@ -1024,6 +1099,13 @@
 .ubuntu-island-theme-mocha .ubuntu-island-seal { border-color: rgba(238,209,175,0.26); }
 .ubuntu-island-theme-mocha .ubuntu-island-seal:hover, .ubuntu-island-theme-mocha .ubuntu-island-agent-primary:hover, .ubuntu-island-theme-mocha .ubuntu-island-agent-primary:focus, .ubuntu-island-theme-mocha .ubuntu-island-quick-ask-send:hover { background-color: #9b6324; }
 .ubuntu-island-theme-mocha .ubuntu-island-seal:active, .ubuntu-island-theme-mocha .ubuntu-island-agent-primary:active { background-color: #784d1c; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-primary { background-color: #8c5a21; border-color: rgba(238,209,175,0.26); }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-primary:hover { background-color: #9b6324; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-primary:active { background-color: #784d1c; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-primary:disabled { color: #777e8d; background-color: rgba(235,239,255,0.03); border-color: transparent; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-destination, .ubuntu-island-theme-mocha .ubuntu-island-commute-map-label-to { color: #e3b27a; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-stop-to, .ubuntu-island-theme-mocha .ubuntu-island-commute-route-dot { background-color: #e3b27a; border-color: #e3b27a; }
+.ubuntu-island-theme-mocha .ubuntu-island-commute-pin-to { background-color: #e3b27a; box-shadow: 0 0 0 4px rgba(227,178,122,0.3); }
 .ubuntu-island-theme-mocha .ubuntu-island-switch:checked { background-color: #8c5a21; }
 .ubuntu-island-theme-mocha .slider { -barlevel-active-background-color: #e3b27a; -barlevel-overdrive-color: #e3b27a; }
 .ubuntu-island-theme-mocha .ubuntu-island-output-active { background-color: rgba(227,178,122,0.2); border-color: #e3b27a; }

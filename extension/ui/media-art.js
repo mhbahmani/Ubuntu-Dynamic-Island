@@ -60,7 +60,9 @@ class SideArtLayout extends Clutter.LayoutManager {
 });
 
 // Markers over a map image: each child is centred on its `_islandFraction`
-// ({x, y} within the image, from services/route-map-model.js).
+// ({x, y} within the image, from services/route-map-model.js). A child with
+// `_islandAnchor` 'left' or 'right' (a label) sits beside the point instead,
+// `_islandGap` pixels away.
 export const PinLayout = GObject.registerClass(
 class PinLayout extends Clutter.LayoutManager {
     vfunc_get_preferred_width() { return [0, 0]; }
@@ -73,7 +75,11 @@ class PinLayout extends Clutter.LayoutManager {
             if (!child.visible || !fraction) continue;
             const [, childWidth] = child.get_preferred_width(-1);
             const [, childHeight] = child.get_preferred_height(-1);
-            childBox.x1 = Math.round(box.x1 + fraction.x * width - childWidth / 2);
+            const gap = child._islandGap ?? 0;
+            const x = child._islandAnchor === 'right' ? fraction.x * width + gap
+                : child._islandAnchor === 'left' ? fraction.x * width - gap - childWidth
+                    : fraction.x * width - childWidth / 2;
+            childBox.x1 = Math.round(box.x1 + x);
             childBox.y1 = Math.round(box.y1 + fraction.y * height - childHeight / 2);
             childBox.x2 = childBox.x1 + childWidth;
             childBox.y2 = childBox.y1 + childHeight;

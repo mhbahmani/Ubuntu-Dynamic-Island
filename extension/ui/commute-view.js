@@ -6,6 +6,8 @@ import Atk from 'gi://Atk';
 import {label, row, column, icon, button, setEnabled} from './widgets.js';
 import {SideArtLayout, PinLayout} from './media-art.js';
 import {MAP_ATTRIBUTION, MAP_COPYRIGHT_URL} from '../services/route-map-model.js';
+
+const ROUTE_DOTS = 18;
 import {HoverTip} from './hover-tip.js';
 import {openLocationSettings} from '../services/commute-location.js';
 import {PROVIDERS, KEYLESS_PROVIDERS, PROVIDER_NAMES, PROVIDER_CREDITS, ROUTE_APPS, routeLink, routeTitle, point} from '../services/commute-model.js';
@@ -22,6 +24,9 @@ export class CommuteView {
         this._relayout = () => actions.relayout?.();
         this.viewport = viewport;
         section.header.hide();
+        // The page fills the card height, so the controls sit at the bottom and
+        // the map spans the whole page.
+        section.box.y_expand = section.content.y_expand = true;
         // Arrival-first face over the route's map, which fades in from the
         // right (services/route-map.js bakes it once per route). The pins are
         // themed actors placed on the image.
@@ -29,9 +34,19 @@ export class CommuteView {
             x_expand: true, y_expand: true});
         this.map = new St.Widget({style_class: 'ubuntu-island-commute-map', layout_manager: new PinLayout(),
             content_gravity: Clutter.ContentGravity.RESIZE_FILL, visible: false});
+        // A straight dotted line from start to destination (the providers do
+        // not return the road path), brightening toward the destination.
+        this.routeDots = Array.from({length: ROUTE_DOTS}, () => {
+            const dot = new St.Widget({style_class: 'ubuntu-island-commute-route-dot', visible: false});
+            this.map.add_child(dot);
+            return dot;
+        });
         this.pins = [new St.Widget({style_class: 'ubuntu-island-commute-pin'}),
             new St.Widget({style_class: 'ubuntu-island-commute-pin ubuntu-island-commute-pin-to'})];
-        for (const pin of this.pins) this.map.add_child(pin);
+        this.mapLabels = [label('', 'ubuntu-island-commute-map-label'),
+            label('', 'ubuntu-island-commute-map-label ubuntu-island-commute-map-label-to')];
+        for (const actor of [...this.pins, ...this.mapLabels]) this.map.add_child(actor);
+        this.map.connect('notify::width', () => this._placeRoute());
         stage.add_child(this.map);
         const content = this.main = column('ubuntu-island-commute');
         content.x_expand = content.y_expand = true;
@@ -219,15 +234,44 @@ export class CommuteView {
     renderMap(map) {
         this.mapState = map;
         this.map.content = map?.content ?? null;
-        this.pins.forEach((pin, i) => {
-            const fraction = map?.pins[map.pins.length === 1 ? 0 : i];
-            pin._islandFraction = fraction ?? null;
-            // A single point is the destination (routes from the current location).
-            pin.visible = Boolean(fraction) && (map.pins.length > 1 || i === 1);
-        });
         this.map.visible = this.mapCredit.visible = Boolean(map?.content) && Boolean(this.state?.route);
-        this.map.queue_relayout();
+        this._placeRoute();
         this._relayout();
+    }
+
+    // Pins, labels and route dots on the map. A single point is the
+    // destination (routes from the current location show nothing else).
+    _placeRoute() {
+        const points = this.mapState?.pins ?? [];
+        const [start, end] = points.length > 1 ? points : [null, points[0] ?? null];
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        [start, end].forEach((point, i) => {
+            this.pins[i]._islandFraction = point;
+            this.pins[i].visible = Boolean(point);
+            const tag = this.mapLabels[i];
+            tag.text = i ? this.destination.text : this.origin.text;
+            tag._islandFraction = point;
+            tag._islandGap = 9 * scale;
+            // Labels point away from the other place, but stay on the map's
+            // visible (right-hand) part and inside its right edge.
+            const other = i ? start : end;
+            let anchor = point && other && other.x > point.x ? 'left' : 'right';
+            const labelWidth = tag.get_preferred_width(-1)[1] / Math.max(1, this.map.width);
+            if (point && anchor === 'left' && point.x - labelWidth < 0.5) anchor = 'right';
+            if (point && anchor === 'right' && point.x + labelWidth > 0.97) anchor = 'left';
+            tag._islandAnchor = anchor;
+            tag.visible = Boolean(point && tag.text);
+        });
+        const steps = start && end ? Math.max(3, Math.min(ROUTE_DOTS,
+            Math.round(Math.hypot((end.x - start.x) * 4, (end.y - start.y) * 3) * 12))) : 0;
+        this.routeDots.forEach((dot, i) => {
+            dot.visible = i < steps;
+            if (!dot.visible) return;
+            const t = (i + 1) / (steps + 1);
+            dot._islandFraction = {x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t};
+            dot.opacity = Math.round(90 + 165 * t);
+        });
+        this.map.queue_relayout();
     }
 
     render(state) {
@@ -250,6 +294,7 @@ export class CommuteView {
         this.origin.text = route?.originMode === 'current' ? 'Current location' : route?.originName || 'Start';
         this.destination.text = route?.destinationName || 'Destination';
         this.origin.accessible_name = `From ${this.origin.text}`;
+        if (this.mapState) this._placeRoute();
         this.destination.accessible_name = `To ${this.destination.text}`;
 
         const age = data ? Math.floor(Math.max(0, Date.now() - data.updatedAt) / 60000) : 0;

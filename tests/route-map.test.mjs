@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAP_SIZE, bakeRouteMap, routeMapPoints, routeMapView} from '../extension/services/route-map-model.js';
+import {MAP_SIZE, bakeRouteMap, routeMapCacheKey, routeMapPoints, routeMapView, tintGains} from '../extension/services/route-map-model.js';
 
 const work = {latitude: 35.7219, longitude: 51.3347};
 const home = {latitude: 35.7796, longitude: 51.4180};
@@ -61,4 +61,22 @@ test('the baked map is dark, fades in from the left, eases toward the bottom and
     assert.equal(at(99, 79)[3], 0, 'Bottom-right corner follows the card radius');
     const empty = bakeRouteMap(view, []);
     assert.equal(empty[(20 * 100 + 90) * 4 + 3], 255, 'Missing tiles still get the base colour');
+});
+
+test('the map leans toward the theme tint and each route and tint gets its own cached image', () => {
+    assert.deepEqual(tintGains(null), [1, 1, 1]);
+    const ocean = tintGains([9, 25, 52]);
+    assert.ok(ocean[2] > 1 && ocean[0] < 1, 'Ocean tint makes the map bluer');
+    const view = {width: 20, height: 20, radius: 0};
+    const pixels = new Uint8Array(256 * 256 * 3).fill(240);
+    const tile = {x: 0, y: 0, width: 256, height: 256, stride: 256 * 3, channels: 3, pixels};
+    const grey = bakeRouteMap(view, [tile]), blue = bakeRouteMap(view, [tile], [9, 25, 52]);
+    const at = (data, i) => data[(10 * 20 + 18) * 4 + i];
+    assert.equal(at(grey, 0), at(grey, 2), 'Untinted map stays neutral');
+    assert.ok(at(blue, 2) > at(blue, 0), 'Tinted map follows the theme');
+    const trip = routeMapView([work, home], 1), flight = routeMapView([home, airport], 1);
+    assert.notEqual(routeMapCacheKey(trip, null), routeMapCacheKey(flight, null), 'Routes share a cached image');
+    assert.notEqual(routeMapCacheKey(trip, [9, 25, 52]), routeMapCacheKey(trip, [24, 26, 32]), 'Themes share a cached image');
+    assert.notEqual(routeMapCacheKey(trip, null), routeMapCacheKey(routeMapView([work, home], 2), null), 'Scales share a cached image');
+    assert.equal(routeMapCacheKey(trip, null), routeMapCacheKey(routeMapView([work, home], 1), null), 'Same route is not reused');
 });

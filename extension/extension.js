@@ -13,6 +13,7 @@ import {migrateCalendarSettings, migrateNotchDates, todayDay} from './services/c
 import {CommuteService} from './services/commute.js';
 import {RouteMap} from './services/route-map.js';
 import {routeMapPoints} from './services/route-map-model.js';
+import {THEMES, DEFAULT_THEME} from './services/themes.js';
 import {WeatherService} from './services/weather.js';
 import {NotificationsService} from './services/notifications.js';
 import {PEEK_MS, shouldPeek} from './services/notifications-model.js';
@@ -295,7 +296,7 @@ export default class UbuntuIsland extends Extension {
         for (const key of ['pill-title-mode', 'pill-title-characters', 'disable-animations', 'pill-show-weather', 'pill-show-agents', 'pill-show-notifications', 'pill-show-network', 'pill-show-commute', 'pill-offline-mode', 'weather-units', 'pill-order', 'pill-arrow-style', 'pill-weather-style', 'pill-arrow-angle', 'pill-cpu-hide-idle', 'pill-cpu-idle-threshold', 'pill-network-layout'])
             watch(key, () => { this._renderPill(); this._syncWeather(); });
         watch('notifications-tab-badge', () => this._renderTabBadge());
-        watch('color-theme', () => this._applyAppearance());
+        watch('color-theme', () => { this._applyAppearance(); this._syncRouteMap(); });
         watch('pill-text-scale', () => this._applyTextScale());
         for (const key of ['pill-show-date', 'pill-date-calendars', 'pill-date-order', 'pill-date-formats', 'pill-date-digits', 'pill-date-short-months', 'calendar-use-calendar-language', 'pill-show-time', 'pill-time-24h', 'pill-time-seconds'])
             watch(key, () => this._renderPill());
@@ -557,8 +558,13 @@ export default class UbuntuIsland extends Extension {
         const visible = Boolean(this._states?.connection === 'online' && this._island?.expanded && !this._card?.quickAskOpen &&
             this._card?._page === 'commute' && this._card.actor.mapped);
         const points = routeMapPoints(this._states?.commute?.route);
-        if (!this._settings.get_boolean('commute-show-map') || !points.length) this._routeMap.clear();
-        else if (visible) this._routeMap.show(points, St.ThemeContext.get_for_stage(global.stage).scale_factor);
+        const enabled = this._settings.get_boolean('commute-show-map');
+        // Switching the map off also deletes the stored route images.
+        if (!enabled && !this._routeMapPurged) this._routeMap.purge();
+        this._routeMapPurged = !enabled;
+        if (!enabled || !points.length) this._routeMap.clear();
+        else if (visible) this._routeMap.show(points, St.ThemeContext.get_for_stage(global.stage).scale_factor,
+            (THEMES[this._settings.get_string('color-theme')] ?? THEMES[DEFAULT_THEME]).bottom);
         else this._routeMap.cancel();
     }
 

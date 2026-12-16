@@ -1023,6 +1023,33 @@ export default class Smoke extends UbuntuIsland {
         const [stageX] = commute.main.get_transformed_position(), [stageWidth] = commute.main.get_transformed_size();
         assert(Math.abs(mapWidth / mapHeight - 4 / 3) < 0.02 && Math.abs(mapX + mapWidth - stageX - stageWidth) <= 1,
             'Commute map is not a 4:3 image on the right edge');
+        assert(commute.routeDots.some(dot => dot.visible) && commute.mapLabels.every(tag => tag.visible && tag.text),
+            'Commute map has no route line or place labels');
+        assert(commute.mapLabels[1].text === 'Home' && commute.mapLabels[0].text === 'Work', 'Map labels name the wrong places');
+        for (const tag of commute.mapLabels) {
+            const [tagX] = tag.get_transformed_position(), [tagWidth] = tag.get_transformed_size();
+            assert(tagX >= mapX && tagX + tagWidth <= mapX + mapWidth + 1, 'A map label leaves the map');
+        }
+        const [, mapY] = commute.map.get_transformed_position(), [, openY] = commute.open.get_transformed_position();
+        const [, scrollY] = this._card._scroll.get_transformed_position(), [, scrollHeight] = this._card._scroll.get_transformed_size();
+        assert(mapY + mapHeight >= scrollY + scrollHeight - 1 && openY + commute.open.height >= scrollY + scrollHeight - 24,
+            'Commute page leaves empty space below its controls');
+        // The baked map is cached on disk per route: without memory or tiles it comes back.
+        const routeMap = this._routeMap, savedTiles = routeMap._tiles;
+        let tileRequests = 0;
+        await delay(300); // the PNG is written asynchronously
+        routeMap._memory.clear(); routeMap._key = null;
+        routeMap._tiles = {get: async () => { tileRequests++; throw new Error('offline'); }, stop() {}};
+        this._syncRouteMap();
+        for (let i = 0; i < 100 && !commute.map.content; i++) await delay(20);
+        assert(commute.map.visible && commute.map.content && tileRequests === 0, 'Commute map was not reused from the disk cache');
+        routeMap._tiles = savedTiles;
+        this._settings.set_boolean('commute-show-map', false);
+        await delay(200);
+        assert(!commute.map.visible && !commute.mapCredit.visible, 'Turning the map off left it on screen');
+        this._settings.set_boolean('commute-show-map', true);
+        for (let i = 0; i < 100 && !commute.map.visible; i++) await delay(20);
+        assert(commute.map.visible, 'Map did not return when switched back on');
         await this._capture('commute');
         assert(this._island.actor.height === standardTabHeight, 'Commute height differs from the other tabs');
         assert(navigationTop() === standardNavigationTop, 'Switching to Commute moved navigation');
