@@ -27,11 +27,14 @@ export class CommuteView {
         // The page fills the card height, so the controls sit at the bottom and
         // the map spans the whole page.
         section.box.y_expand = section.content.y_expand = true;
-        // Arrival-first face over the route's map, which fades in from the
-        // right (services/route-map.js bakes it once per route). The pins are
-        // themed actors placed on the image.
-        const stage = new St.Widget({style_class: 'ubuntu-island-commute-stage', layout_manager: new SideArtLayout({aspect: 4 / 3}),
+        // Arrival-first face over the route's map, which fills the page and
+        // stays faint under the text (services/route-map.js bakes it once per
+        // route and page size). The pins are themed actors placed on the image.
+        const stage = this.stage = new St.Widget({style_class: 'ubuntu-island-commute-stage', layout_manager: new SideArtLayout({aspect: 0}),
             x_expand: true, y_expand: true});
+        // The extension waits for the size to settle before requesting a map.
+        for (const property of ['width', 'height'])
+            stage.connect(`notify::${property}`, () => actions.commuteMapResized?.());
         this.map = new St.Widget({style_class: 'ubuntu-island-commute-map', layout_manager: new PinLayout(),
             content_gravity: Clutter.ContentGravity.RESIZE_FILL, visible: false});
         // A straight dotted line from start to destination (the providers do
@@ -80,8 +83,9 @@ export class CommuteView {
             estimate.add_child(part);
         }
         estimateBlock.add_child(estimate);
+        const routeRow = row('ubuntu-island-commute-route-row');
         this.journey = row('ubuntu-island-commute-journey');
-        this.journey.x_align = Clutter.ActorAlign.START;
+        this.journey.y_align = Clutter.ActorAlign.CENTER;
         const stop = destination => new St.Widget({style_class: `ubuntu-island-commute-stop${destination ? ' ubuntu-island-commute-stop-to' : ''}`,
             y_align: Clutter.ActorAlign.CENTER});
         this.origin = label('Start', 'ubuntu-island-commute-origin');
@@ -90,8 +94,24 @@ export class CommuteView {
         arrow.accessible_role = Atk.Role.REDUNDANT_OBJECT;
         arrow.add_style_class_name('ubuntu-island-commute-arrow');
         for (const part of [stop(false), this.origin, arrow, stop(true), this.destination]) this.journey.add_child(part);
-        estimateBlock.add_child(this.journey);
+        routeRow.add_child(this.journey);
+        this.swap = button('object-flip-horizontal-symbolic', 'Reverse route', () => actions.commuteSwap?.(),
+            15, 'ubuntu-island-commute-icon-button');
+        this.swap.y_align = Clutter.ActorAlign.CENTER;
+        routeRow.add_child(this.swap);
+        estimateBlock.add_child(routeRow);
         content.add_child(estimateBlock);
+        // The tile policy requires visible attribution on the map: its own
+        // line at the map's bottom right, below the pins and above the controls.
+        const creditRow = row('ubuntu-island-commute-credit-row');
+        creditRow.add_child(new St.Widget({x_expand: true}));
+        this.mapCredit = new St.Button({child: label(MAP_ATTRIBUTION, 'ubuntu-island-commute-map-credit-label', false),
+            style_class: 'ubuntu-island-commute-map-credit', can_focus: true, reactive: true, track_hover: true,
+            y_align: Clutter.ActorAlign.END, accessible_name: `${MAP_ATTRIBUTION}. Open copyright details`, visible: false});
+        this.mapCredit.connect('clicked', () => Gio.AppInfo.launch_default_for_uri(MAP_COPYRIGHT_URL, null));
+        creditRow.add_child(this.mapCredit);
+        this.creditRow = creditRow;
+        content.add_child(creditRow);
 
         const feedback = row('ubuntu-island-commute-feedback');
         this.feedback = feedback;
@@ -115,17 +135,9 @@ export class CommuteView {
         this.freshness = label('', 'ubuntu-island-commute-metadata');
         messages.add_child(this.freshness);
         feedback.add_child(messages);
-        // The tile policy requires visible attribution on the map.
-        this.mapCredit = new St.Button({child: label(MAP_ATTRIBUTION, 'ubuntu-island-commute-map-credit-label', false),
-            style_class: 'ubuntu-island-commute-map-credit', can_focus: true, reactive: true, track_hover: true,
-            y_align: Clutter.ActorAlign.START, accessible_name: `${MAP_ATTRIBUTION}. Open copyright details`, visible: false});
-        this.mapCredit.connect('clicked', () => Gio.AppInfo.launch_default_for_uri(MAP_COPYRIGHT_URL, null));
-        feedback.add_child(this.mapCredit);
-        content.add_child(feedback);
-
-        this.swap = button('object-flip-horizontal-symbolic', 'Reverse route', () => actions.commuteSwap?.(),
-            15, 'ubuntu-island-commute-icon-button');
-        this.swap.y_align = Clutter.ActorAlign.CENTER;
+        // The status sits in the bottom row, beside the provider it came from.
+        feedback.x_expand = true;
+        feedback.y_align = Clutter.ActorAlign.CENTER;
 
         this.controls = row('ubuntu-island-commute-actions');
         this.configure = textButton('Add a route', () => actions.preferences?.('commute'), true);
@@ -136,7 +148,6 @@ export class CommuteView {
         this.savedStart.x_align = this.locationSettings.x_align = Clutter.ActorAlign.START;
         this.controls.add_child(this.locationSettings);
         const source = column('ubuntu-island-commute-source');
-        source.x_expand = true;
         this.provider = textButton('', () => this.showProviders(true));
         this.provider.set({x_align: Clutter.ActorAlign.START, y_expand: true});
         this.provider.add_style_class_name('ubuntu-island-commute-provider');
@@ -160,7 +171,7 @@ export class CommuteView {
             if (url) Gio.AppInfo.launch_default_for_uri(url, null);
         });
         this.controls.add_child(source);
-        this.controls.add_child(this.swap);
+        this.controls.add_child(feedback);
         this.open = textButton('Open route', () => this._openRoute(), true);
         const openFace = row('ubuntu-island-commute-open-face');
         openFace.add_child(label('Open route', 'ubuntu-island-commute-open-label'));
@@ -169,7 +180,12 @@ export class CommuteView {
         openFace.add_child(openIcon);
         this.open.set_child(openFace);
         this.controls.add_child(this.open);
+        // Longer messages (errors, setup, location) get their own row above
+        // the controls; the short freshness line sits beside the provider.
+        this.statusRow = row('ubuntu-island-commute-status-row');
+        content.add_child(this.statusRow);
         content.add_child(this.controls);
+        for (const control of [source, this.open]) control.y_align = Clutter.ActorAlign.CENTER;
         this.providerPanel = column('ubuntu-island-commute-provider-panel');
         section.content.add_child(this.providerPanel);
         const providerHeading = row('ubuntu-island-commute-heading');
@@ -215,6 +231,13 @@ export class CommuteView {
         Gio.AppInfo.launch_default_for_uri(this.openUrl, null);
     }
 
+    // The page's logical size, which the map is drawn at, or null before layout.
+    mapSize() {
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        const width = Math.round(this.stage.width / scale / 4) * 4, height = Math.round(this.stage.height / scale / 4) * 4;
+        return width >= 64 && height >= 64 ? {width, height} : null;
+    }
+
     fit(width) {
         // Use the card's available width; child minimums may already overflow it.
         width -= this.main.get_theme_node().get_horizontal_padding();
@@ -223,9 +246,13 @@ export class CommuteView {
             + (this.freshness.visible ? this.freshness.get_preferred_width(-1)[1]
                 + (this.status.visible ? this.metadataDivider.get_preferred_width(-1)[1]
                     + 2 * this.messages.get_theme_node().get_length('spacing') : 0) : 0);
-        const messageSpace = width - this.feedback.get_theme_node().get_horizontal_padding()
-            - this.statusInfo.get_preferred_width(-1)[1] - spacing
-            - (this.mapCredit.visible ? this.mapCredit.get_preferred_width(-1)[1] + spacing : 0);
+        // The status shares the bottom row with the provider and Open route.
+        const controlsSpacing = this.controls.get_theme_node().get_length('spacing');
+        const neighbours = this.controls.vertical || this.feedback.get_parent() !== this.controls ? 0 : this.controls.get_children()
+            .filter(child => child.visible && child !== this.feedback)
+            .reduce((sum, child) => sum + child.get_preferred_width(-1)[1] + controlsSpacing, 0);
+        const messageSpace = width - neighbours - this.feedback.get_theme_node().get_horizontal_padding()
+            - this.statusInfo.get_preferred_width(-1)[1] - spacing;
         this.messages.vertical = messageWidth > messageSpace;
         this.metadataDivider.visible = this.status.visible && this.freshness.visible && !this.messages.vertical;
     }
@@ -234,7 +261,7 @@ export class CommuteView {
     renderMap(map) {
         this.mapState = map;
         this.map.content = map?.content ?? null;
-        this.map.visible = this.mapCredit.visible = Boolean(map?.content) && Boolean(this.state?.route);
+        this.map.visible = this.mapCredit.visible = this.creditRow.visible = Boolean(map?.content) && Boolean(this.state?.route);
         this._placeRoute();
         this._relayout();
     }
@@ -257,7 +284,7 @@ export class CommuteView {
             const other = i ? start : end;
             let anchor = point && other && other.x > point.x ? 'left' : 'right';
             const labelWidth = tag.get_preferred_width(-1)[1] / Math.max(1, this.map.width);
-            if (point && anchor === 'left' && point.x - labelWidth < 0.5) anchor = 'right';
+            if (point && anchor === 'left' && point.x - labelWidth < 0.52) anchor = 'right';
             if (point && anchor === 'right' && point.x + labelWidth > 0.97) anchor = 'left';
             tag._islandAnchor = anchor;
             tag.visible = Boolean(point && tag.text);
@@ -282,7 +309,7 @@ export class CommuteView {
         this.name.text = routeTitle(route);
         this.name.accessible_name = this.name.text;
         this.estimateBlock.visible = Boolean(route);
-        this.map.visible = this.mapCredit.visible = Boolean(this.mapState?.content) && Boolean(route);
+        this.map.visible = this.mapCredit.visible = this.creditRow.visible = Boolean(this.mapState?.content) && Boolean(route);
         this.eta.text = data ? `${Math.max(1, Math.round(data.seconds / 60))}` : '—';
         this.eta.accessible_name = data ? `${this.eta.text} minutes${state.stale ? ', saved estimate' : ''}` : 'No estimate available';
         this.unit.visible = Boolean(data);
@@ -329,6 +356,15 @@ export class CommuteView {
         this.savedStart.visible = locationFailure && Boolean(point(route?.origin));
         this.locationSettings.visible = locationFailure;
         this.controls.vertical = locationFailure;
+        // Routine freshness rides beside the provider; anything longer moves up.
+        const ownRow = Boolean(loading || state.error || locationFailure || !data);
+        const home = ownRow ? this.statusRow : this.controls;
+        if (this.feedback.get_parent() !== home) {
+            this.feedback.get_parent()?.remove_child(this.feedback);
+            if (ownRow) home.add_child(this.feedback);
+            else home.insert_child_below(this.feedback, this.open);
+        }
+        this.statusRow.visible = ownRow;
         this.open.visible = Boolean(route) && !locationFailure;
         this.swap.visible = Boolean(route) && !locationFailure;
         this.configure.visible = !route;

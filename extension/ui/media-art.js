@@ -1,10 +1,11 @@
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
 
-// Page layout with a side image: the first child (the media cover, the
-// Commute map) is as tall as the page at `aspect` (width / height), pinned to
-// its right edge; it never affects the page size. The remaining children (the
-// page and its secondary views) fill the page.
+// Page layout with a background image: the first child (the media cover)
+// is as tall as the page at `aspect` (width / height), pinned to its right
+// edge, or fills the whole page when `aspect` is 0 (the Commute map); it never
+// affects the page size. The remaining children (the page and its secondary
+// views) fill the page.
 export const SideArtLayout = GObject.registerClass(
 class SideArtLayout extends Clutter.LayoutManager {
     _init(params = {}) {
@@ -40,7 +41,12 @@ class SideArtLayout extends Clutter.LayoutManager {
     vfunc_allocate(container, box) {
         const [art, ...content] = container.get_children();
         const width = box.get_width(), height = box.get_height();
-        if (art?.visible) {
+        if (art?.visible && !this.aspect) {
+            const fullBox = new Clutter.ActorBox();
+            fullBox.set_origin(0, 0);
+            fullBox.set_size(width, height);
+            art.allocate(fullBox);
+        } else if (art?.visible) {
             // The fade is baked into the pixels, so the cover stays on the
             // right (unmirrored) in either text direction.
             const artHeight = Math.round(Math.min(height, width / this.aspect));

@@ -1,26 +1,30 @@
 import {project} from './map-model.js';
 
-// The Commute tab's map, independent of GTK and network access. The map is a
-// 4:3 image on the right of the page: the left part fades into the card under
-// the text, so the route's points are framed in the visible right-hand part.
-export const MAP_SIZE = Object.freeze({width: 288, height: 216}); // logical pixels
-const FRAME = Object.freeze({left: 0.52, right: 0.9, top: 0.2, bottom: 0.76});
+// The Commute tab's map, independent of GTK and network access. The map fills
+// the whole page behind the text. It is drawn at the page's logical size with
+// tiles at their normal size (the display scales it up on HiDPI, as web maps
+// do), so streets and labels stay readable. The route's points are framed in
+// the right-hand part, clear of the text and the controls.
+export const DEFAULT_MAP_SIZE = Object.freeze({width: 440, height: 208}); // logical pixels
+// Clear of the text (left), the refresh button (top) and the attribution
+// line above the controls (bottom).
+const FRAME = Object.freeze({left: 0.6, right: 0.92, top: 0.15, bottom: 0.68});
 const MAX_ZOOM = 16, MIN_ZOOM = 3, SINGLE_ZOOM = 15;
+const MAX_SIDE = 1200;
 export const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
 export const MAP_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 
 const valid = point => point && Number.isFinite(point.latitude) && Number.isFinite(point.longitude);
 
 // Tiles to fetch for `points` (the start, when it is a saved place, and the
-// destination), drawn at the display scale: tiles one or two zoom levels
-// deeper keep HiDPI maps sharp while covering the same area.
-export function routeMapView(points, scale = 1) {
+// destination) on a map of `size` logical pixels.
+export function routeMapView(points, size = DEFAULT_MAP_SIZE) {
     points = (points ?? []).filter(valid);
-    if (!points.length) return null;
-    const depth = Math.max(0, Math.min(2, Math.round(Math.log2(Math.max(1, scale)))));
-    const ratio = 2 ** depth;
-    const frameWidth = (FRAME.right - FRAME.left) * MAP_SIZE.width;
-    const frameHeight = (FRAME.bottom - FRAME.top) * MAP_SIZE.height;
+    const width = Math.round(Math.min(MAX_SIDE, Math.max(64, Number(size?.width) || 0)));
+    const height = Math.round(Math.min(MAX_SIDE, Math.max(64, Number(size?.height) || 0)));
+    if (!points.length || !Number.isFinite(width) || !Number.isFinite(height)) return null;
+    const frameWidth = (FRAME.right - FRAME.left) * width;
+    const frameHeight = (FRAME.bottom - FRAME.top) * height;
     const extent = zoom => {
         const projected = points.map(point => project(point, zoom));
         const xs = projected.map(p => p.x), ys = projected.map(p => p.y);
@@ -33,20 +37,18 @@ export function routeMapView(points, scale = 1) {
         zoom--;
     }
     const box = extent(zoom);
-    const left = (box.minX + box.maxX) / 2 - (FRAME.left + FRAME.right) / 2 * MAP_SIZE.width;
-    const top = (box.minY + box.maxY) / 2 - (FRAME.top + FRAME.bottom) / 2 * MAP_SIZE.height;
-    const tileZoom = zoom + depth, count = 2 ** tileZoom;
-    const width = MAP_SIZE.width * ratio, height = MAP_SIZE.height * ratio;
-    const x0 = left * ratio, y0 = top * ratio;
+    const left = (box.minX + box.maxX) / 2 - (FRAME.left + FRAME.right) / 2 * width;
+    const top = (box.minY + box.maxY) / 2 - (FRAME.top + FRAME.bottom) / 2 * height;
+    const count = 2 ** zoom;
     const tiles = [];
-    for (let y = Math.max(0, Math.floor(y0 / 256)); y <= Math.min(count - 1, Math.floor((y0 + height - 1) / 256)); y++)
-        for (let x = Math.floor(x0 / 256); x <= Math.floor((x0 + width - 1) / 256); x++)
-            tiles.push({key: `${tileZoom}/${((x % count) + count) % count}/${y}`, x: Math.round(x * 256 - x0), y: Math.round(y * 256 - y0)});
+    for (let y = Math.max(0, Math.floor(top / 256)); y <= Math.min(count - 1, Math.floor((top + height - 1) / 256)); y++)
+        for (let x = Math.floor(left / 256); x <= Math.floor((left + width - 1) / 256); x++)
+            tiles.push({key: `${zoom}/${((x % count) + count) % count}/${y}`, x: Math.round(x * 256 - left), y: Math.round(y * 256 - top)});
     const pins = points.map(point => {
         const p = project(point, zoom);
-        return {x: (p.x - left) / MAP_SIZE.width, y: (p.y - top) / MAP_SIZE.height};
+        return {x: (p.x - left) / width, y: (p.y - top) / height};
     });
-    return {zoom: tileZoom, width, height, tiles, pins, radius: 19 * ratio};
+    return {zoom, width, height, tiles, pins, radius: 19};
 }
 
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -83,12 +85,13 @@ export function bakeRouteMap(view, tiles, tint = null) {
             data[target + 2] = shade(tone + (b - l) * chroma, 2);
         }
     }
-    // Fade in from the left (text side), ease off toward the controls at the
-    // bottom, and follow the card's rounded bottom-right corner.
-    const across = Float32Array.from({length: width}, (_, x) => smooth((x + 0.5) / width / 0.62));
-    const down = Float32Array.from({length: height}, (_, y) => 1 - 0.45 * smooth(((y + 0.5) / height - 0.55) / 0.45));
+    // Faint under the text on the left (the card's tint shows through, so it
+    // stays readable), full on the right, easing off toward the controls at
+    // the bottom, with the card's rounded bottom corners.
+    const across = Float32Array.from({length: width}, (_, x) => 0.16 + 0.84 * smooth(((x + 0.5) / width - 0.3) / 0.38));
+    const down = Float32Array.from({length: height}, (_, y) => 1 - 0.35 * smooth(((y + 0.5) / height - 0.6) / 0.4));
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-        const dx = Math.max(x + 0.5 - (width - radius), 0), dy = Math.max(y + 0.5 - (height - radius), 0);
+        const dx = Math.max(radius - x - 0.5, x + 0.5 - (width - radius), 0), dy = Math.max(y + 0.5 - (height - radius), 0);
         const corner = Math.min(1, Math.max(0, radius - Math.hypot(dx, dy) + 0.5));
         data[(y * width + x) * 4 + 3] = Math.round(255 * across[x] * down[y] * corner);
     }
@@ -98,7 +101,7 @@ export function bakeRouteMap(view, tiles, tint = null) {
 // Disk cache name for a baked map: the tiles, size and tint it was made from.
 // Bump the version when the baking changes so old images are not reused.
 export function routeMapCacheKey(view, tint) {
-    return JSON.stringify([1, view.zoom, view.width, view.height, view.tiles.map(tile => [tile.key, tile.x, tile.y]),
+    return JSON.stringify([2, view.zoom, view.width, view.height, view.tiles.map(tile => [tile.key, tile.x, tile.y]),
         Array.isArray(tint) ? tint : null]);
 }
 

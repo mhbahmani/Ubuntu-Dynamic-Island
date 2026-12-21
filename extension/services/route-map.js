@@ -31,8 +31,10 @@ export class RouteMap {
         this._dir = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), 'ubuntu-island', 'commute-maps']));
     }
 
-    show(points, scale, tint = null) {
-        const view = routeMapView(points, scale);
+    // `size` is the page's logical size; the image is drawn at it and scaled
+    // up by the display on HiDPI, keeping streets at their normal size.
+    show(points, size, tint = null) {
+        const view = routeMapView(points, size);
         const key = view ? routeMapCacheKey(view, tint) : '';
         if (key === this._key) return;
         this.cancel();

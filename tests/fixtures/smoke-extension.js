@@ -1016,13 +1016,22 @@ export default class Smoke extends UbuntuIsland {
         assert(this._card._commuteView.name.get_parent().get_n_children() === 2, 'Redundant Commute heading controls remain');
         const commute = this._card._commuteView;
         for (let i = 0; i < 100 && !commute.map.visible; i++) await delay(20);
+        await delay(100); // one layout pass for the newly shown map
         assert(commute.map.visible && commute.map.content && commute.mapCredit.visible && commute.mapCredit.mapped,
             'Commute map or its OpenStreetMap attribution missing');
         assert(commute.pins.every(pin => pin.visible && pin._islandFraction), 'Commute map pins missing');
         const [mapX] = commute.map.get_transformed_position(), [mapWidth, mapHeight] = commute.map.get_transformed_size();
         const [stageX] = commute.main.get_transformed_position(), [stageWidth] = commute.main.get_transformed_size();
-        assert(Math.abs(mapWidth / mapHeight - 4 / 3) < 0.02 && Math.abs(mapX + mapWidth - stageX - stageWidth) <= 1,
-            'Commute map is not a 4:3 image on the right edge');
+        const [, stageHeight] = commute.stage.get_transformed_size(), [stageLeft] = commute.stage.get_transformed_position();
+        assert(Math.abs(mapX - stageLeft) <= 1 && Math.abs(mapWidth - commute.stage.get_transformed_size()[0]) <= 1 &&
+            Math.abs(mapHeight - stageHeight) <= 1,
+        `Commute map does not fill the page: map ${mapX},${mapWidth}x${mapHeight} stage ${stageLeft},${commute.stage.get_transformed_size()[0]}x${stageHeight}`);
+        const size = commute.mapSize();
+        assert(size && Math.abs(size.width * St.ThemeContext.get_for_stage(global.stage).scale_factor - mapWidth) <= 8,
+            'Commute map is not drawn at the page size');
+        // The status sits beside the provider, the swap beside the route.
+        assert(commute.controls.contains(commute.feedback) && commute.swap.get_parent().contains(commute.journey),
+            'Commute status or swap is not in its row');
         assert(commute.routeDots.some(dot => dot.visible) && commute.mapLabels.every(tag => tag.visible && tag.text),
             'Commute map has no route line or place labels');
         assert(commute.mapLabels[1].text === 'Home' && commute.mapLabels[0].text === 'Work', 'Map labels name the wrong places');
@@ -1037,7 +1046,21 @@ export default class Smoke extends UbuntuIsland {
         // The baked map is cached on disk per route: without memory or tiles it comes back.
         const routeMap = this._routeMap, savedTiles = routeMap._tiles;
         let tileRequests = 0;
-        await delay(300); // the PNG is written asynchronously
+        // The PNG is written asynchronously; wait for it to land.
+        const cacheDir = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), 'ubuntu-island', 'commute-maps']));
+        const cachedImages = () => {
+            try {
+                const files = cacheDir.enumerate_children('standard::name,standard::size', Gio.FileQueryInfoFlags.NONE, null);
+                let count = 0;
+                for (let info = files.next_file(null); info; info = files.next_file(null))
+                    if (info.get_size() > 0) count++;
+                files.close(null);
+                return count;
+            } catch { return 0; }
+        };
+        for (let i = 0; i < 150 && !cachedImages(); i++) await delay(20);
+        await delay(150);
+        assert(cachedImages() > 0, 'Commute map image was not written to the disk cache');
         routeMap._memory.clear(); routeMap._key = null;
         routeMap._tiles = {get: async () => { tileRequests++; throw new Error('offline'); }, stop() {}};
         this._syncRouteMap();

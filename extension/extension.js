@@ -101,6 +101,7 @@ export default class UbuntuIsland extends Extension {
             commuteProvider: id => this._commute?.selectProvider(id),
             commuteFallback: enabled => this._settings.set_boolean('commute-fallback', enabled),
             commuteUseSavedStart: () => this._commute?.useSavedStart(),
+            commuteMapResized: () => this._syncRouteMap(),
             togglePillTitle: () => this._togglePillTitle(),
             togglePillArtwork: () => this._settings.set_boolean('pill-show-artwork', !this._settings.get_boolean('pill-show-artwork')),
             relayout: () => this._island?.relayout(),
@@ -553,19 +554,41 @@ export default class UbuntuIsland extends Extension {
 
     // The Commute map loads only while its tab is on screen and online (the
     // tile policy forbids prefetching); hiding it cancels outstanding tiles.
+    // It waits for the island to finish opening and the page size to settle
+    // (layout passes through other sizes), so no map is requested for a size
+    // that is never shown. Hiding cancels at once.
+    _routeMapVisible() {
+        return Boolean(this._states?.connection === 'online' && this._island?.state === IslandState.EXPANDED && !this._card?.quickAskOpen &&
+            this._card?._page === 'commute' && this._card.actor.mapped);
+    }
+
     _syncRouteMap() {
         if (!this._routeMap) return;
-        const visible = Boolean(this._states?.connection === 'online' && this._island?.expanded && !this._card?.quickAskOpen &&
-            this._card?._page === 'commute' && this._card.actor.mapped);
         const points = routeMapPoints(this._states?.commute?.route);
         const enabled = this._settings.get_boolean('commute-show-map');
         // Switching the map off also deletes the stored route images.
         if (!enabled && !this._routeMapPurged) this._routeMap.purge();
         this._routeMapPurged = !enabled;
-        if (!enabled || !points.length) this._routeMap.clear();
-        else if (visible) this._routeMap.show(points, St.ThemeContext.get_for_stage(global.stage).scale_factor,
-            (THEMES[this._settings.get_string('color-theme')] ?? THEMES[DEFAULT_THEME]).bottom);
-        else this._routeMap.cancel();
+        if (this._routeMapTimer) GLib.Source.remove(this._routeMapTimer);
+        this._routeMapTimer = 0;
+        if (!enabled || !points.length) {
+            this._routeMap.clear();
+            return;
+        }
+        if (!this._routeMapVisible()) {
+            this._routeMap.cancel();
+            return;
+        }
+        this._routeMapTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._routeMapTimer = 0;
+            // The map is drawn at the page's logical size.
+            const size = this._card?._commuteView?.mapSize();
+            if (this._routeMapVisible() && size) {
+                this._routeMap.show(routeMapPoints(this._states?.commute?.route), size,
+                    (THEMES[this._settings.get_string('color-theme')] ?? THEMES[DEFAULT_THEME]).bottom);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _syncCalendarEvents(refresh = false) {
@@ -871,6 +894,8 @@ export default class UbuntuIsland extends Extension {
         this._art?.destroy();
         this._commute?.stop();
         this._commute = null;
+        if (this._routeMapTimer) GLib.Source.remove(this._routeMapTimer);
+        this._routeMapTimer = 0;
         this._routeMap?.stop();
         this._routeMap = null;
         this._weather?.stop();
