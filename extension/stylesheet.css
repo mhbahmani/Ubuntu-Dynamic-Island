@@ -307,6 +307,19 @@
 .ubuntu-island-card-system { padding-top: 10px; }
 .ubuntu-island-system-section { spacing: 8px; }
 .ubuntu-island-system-content { spacing: 6px; }
+/* System gauges (ui/gauges.js). Rings are sized in em so they grow with
+   enlarged text and their percentage always fits inside. */
+.ubuntu-island-gauge { color: #e99478; }
+.ubuntu-island-gauge-tile { padding: 8px 10px; spacing: 10px; }
+.ubuntu-island-gauge-details { spacing: 2px; }
+.ubuntu-island-ring { font-size: 11pt; width: 3.9em; height: 3.9em; }
+.ubuntu-island-ring-value { font-size: 11pt; }
+.ubuntu-island-disk-tile .ubuntu-island-ring { width: 3.1em; height: 3.1em; }
+.ubuntu-island-disk-value { font-size: 8.5pt; }
+.ubuntu-island-temperature { font-weight: 600; }
+.ubuntu-island-core-bars { height: 30px; margin-top: 6px; }
+.ubuntu-island-meter-group { spacing: 3px; }
+.ubuntu-island-meter { height: 4px; }
 
 
 /* The selection indicator is an explicit class, not a pseudo-class state:
@@ -564,7 +577,7 @@
 .ubuntu-island-theme-graphite .ubuntu-island-calendar-month { border-color: rgba(235,239,255,0.11); }
 .ubuntu-island-theme-graphite .ubuntu-island-notification { border-color: rgba(235,239,255,0.09); }
 .ubuntu-island-theme-graphite .ubuntu-island-notification-card:hover { background-color: rgba(235,239,255,0.08); }
-.ubuntu-island-theme-graphite .ubuntu-island-history { color: #f39279; }
+.ubuntu-island-theme-graphite .ubuntu-island-history, .ubuntu-island-theme-graphite .ubuntu-island-gauge { color: #f39279; }
 .ubuntu-island-theme-graphite .ubuntu-island-network-down { color: #85f4d3; }
 .ubuntu-island-theme-graphite .ubuntu-island-network-up { color: #f49b85; }
 .ubuntu-island-theme-graphite .ubuntu-island-history-network { -ubuntu-island-chart-down: #85f4d3; -ubuntu-island-chart-up: #f49b85; }
@@ -617,7 +630,7 @@
 .ubuntu-island-theme-ocean .ubuntu-island-calendar-month { border-color: rgba(149,209,246,0.11); }
 .ubuntu-island-theme-ocean .ubuntu-island-notification { border-color: rgba(149,209,246,0.09); }
 .ubuntu-island-theme-ocean .ubuntu-island-notification-card:hover { background-color: rgba(149,209,246,0.08); }
-.ubuntu-island-theme-ocean .ubuntu-island-history { color: #6fc1f3; }
+.ubuntu-island-theme-ocean .ubuntu-island-history, .ubuntu-island-theme-ocean .ubuntu-island-gauge { color: #6fc1f3; }
 .ubuntu-island-theme-ocean .ubuntu-island-network-down { color: #f47b89; }
 .ubuntu-island-theme-ocean .ubuntu-island-network-up { color: #7bc6f4; }
 .ubuntu-island-theme-ocean .ubuntu-island-history-network { -ubuntu-island-chart-down: #f47b89; -ubuntu-island-chart-up: #7bc6f4; }
@@ -670,7 +683,7 @@
 .ubuntu-island-theme-forest .ubuntu-island-calendar-month { border-color: rgba(149,226,185,0.11); }
 .ubuntu-island-theme-forest .ubuntu-island-notification { border-color: rgba(149,226,185,0.09); }
 .ubuntu-island-theme-forest .ubuntu-island-notification-card:hover { background-color: rgba(149,226,185,0.08); }
-.ubuntu-island-theme-forest .ubuntu-island-history { color: #6fd89f; }
+.ubuntu-island-theme-forest .ubuntu-island-history, .ubuntu-island-theme-forest .ubuntu-island-gauge { color: #6fd89f; }
 .ubuntu-island-theme-forest .ubuntu-island-network-down { color: #da86de; }
 .ubuntu-island-theme-forest .ubuntu-island-network-up { color: #7bdba7; }
 .ubuntu-island-theme-forest .ubuntu-island-history-network { -ubuntu-island-chart-down: #da86de; -ubuntu-island-chart-up: #7bdba7; }
@@ -723,7 +736,7 @@
 .ubuntu-island-theme-ember .ubuntu-island-calendar-month { border-color: rgba(255,185,148,0.11); }
 .ubuntu-island-theme-ember .ubuntu-island-notification { border-color: rgba(255,185,148,0.09); }
 .ubuntu-island-theme-ember .ubuntu-island-notification-card:hover { background-color: rgba(255,185,148,0.08); }
-.ubuntu-island-theme-ember .ubuntu-island-history { color: #ff9f6c; }
+.ubuntu-island-theme-ember .ubuntu-island-history, .ubuntu-island-theme-ember .ubuntu-island-gauge { color: #ff9f6c; }
 .ubuntu-island-theme-ember .ubuntu-island-network-down { color: #79ffea; }
 .ubuntu-island-theme-ember .ubuntu-island-network-up { color: #ffa779; }
 .ubuntu-island-theme-ember .ubuntu-island-history-network { -ubuntu-island-chart-down: #79ffea; -ubuntu-island-chart-up: #ffa779; }
@@ -776,7 +789,7 @@
 .ubuntu-island-theme-lagoon .ubuntu-island-calendar-month { border-color: rgba(140,230,222,0.11); }
 .ubuntu-island-theme-lagoon .ubuntu-island-notification { border-color: rgba(140,230,222,0.09); }
 .ubuntu-island-theme-lagoon .ubuntu-island-notification-card:hover { background-color: rgba(140,230,222,0.08); }
-.ubuntu-island-theme-lagoon .ubuntu-island-history { color: #62ddd2; }
+.ubuntu-island-theme-lagoon .ubuntu-island-history, .ubuntu-island-theme-lagoon .ubuntu-island-gauge { color: #62ddd2; }
 .ubuntu-island-theme-lagoon .ubuntu-island-network-down { color: #e78ec2; }
 .ubuntu-island-theme-lagoon .ubuntu-island-network-up { color: #6fe0d6; }
 .ubuntu-island-theme-lagoon .ubuntu-island-history-network { -ubuntu-island-chart-down: #e78ec2; -ubuntu-island-chart-up: #6fe0d6; }
@@ -829,7 +842,7 @@
 .ubuntu-island-theme-amethyst .ubuntu-island-calendar-month { border-color: rgba(211,186,255,0.11); }
 .ubuntu-island-theme-amethyst .ubuntu-island-notification { border-color: rgba(211,186,255,0.09); }
 .ubuntu-island-theme-amethyst .ubuntu-island-notification-card:hover { background-color: rgba(211,186,255,0.08); }
-.ubuntu-island-theme-amethyst .ubuntu-island-history { color: #c3a1ff; }
+.ubuntu-island-theme-amethyst .ubuntu-island-history, .ubuntu-island-theme-amethyst .ubuntu-island-gauge { color: #c3a1ff; }
 .ubuntu-island-theme-amethyst .ubuntu-island-network-down { color: #fff4a9; }
 .ubuntu-island-theme-amethyst .ubuntu-island-network-up { color: #c8a9ff; }
 .ubuntu-island-theme-amethyst .ubuntu-island-history-network { -ubuntu-island-chart-down: #fff4a9; -ubuntu-island-chart-up: #c8a9ff; }
@@ -882,7 +895,7 @@
 .ubuntu-island-theme-berry .ubuntu-island-calendar-month { border-color: rgba(255,169,206,0.11); }
 .ubuntu-island-theme-berry .ubuntu-island-notification { border-color: rgba(255,169,206,0.09); }
 .ubuntu-island-theme-berry .ubuntu-island-notification-card:hover { background-color: rgba(255,169,206,0.08); }
-.ubuntu-island-theme-berry .ubuntu-island-history { color: #ff89bd; }
+.ubuntu-island-theme-berry .ubuntu-island-history, .ubuntu-island-theme-berry .ubuntu-island-gauge { color: #ff89bd; }
 .ubuntu-island-theme-berry .ubuntu-island-network-down { color: #93ff9a; }
 .ubuntu-island-theme-berry .ubuntu-island-network-up { color: #ff93c2; }
 .ubuntu-island-theme-berry .ubuntu-island-history-network { -ubuntu-island-chart-down: #93ff9a; -ubuntu-island-chart-up: #ff93c2; }
@@ -935,7 +948,7 @@
 .ubuntu-island-theme-midnight .ubuntu-island-calendar-month { border-color: rgba(185,196,255,0.11); }
 .ubuntu-island-theme-midnight .ubuntu-island-notification { border-color: rgba(185,196,255,0.09); }
 .ubuntu-island-theme-midnight .ubuntu-island-notification-card:hover { background-color: rgba(185,196,255,0.08); }
-.ubuntu-island-theme-midnight .ubuntu-island-history { color: #9faeff; }
+.ubuntu-island-theme-midnight .ubuntu-island-history, .ubuntu-island-theme-midnight .ubuntu-island-gauge { color: #9faeff; }
 .ubuntu-island-theme-midnight .ubuntu-island-network-down { color: #ffc6a7; }
 .ubuntu-island-theme-midnight .ubuntu-island-network-up { color: #a7b5ff; }
 .ubuntu-island-theme-midnight .ubuntu-island-history-network { -ubuntu-island-chart-down: #ffc6a7; -ubuntu-island-chart-up: #a7b5ff; }
@@ -988,7 +1001,7 @@
 .ubuntu-island-theme-aurora .ubuntu-island-calendar-month { border-color: rgba(158,240,220,0.11); }
 .ubuntu-island-theme-aurora .ubuntu-island-notification { border-color: rgba(158,240,220,0.09); }
 .ubuntu-island-theme-aurora .ubuntu-island-notification-card:hover { background-color: rgba(158,240,220,0.08); }
-.ubuntu-island-theme-aurora .ubuntu-island-history { color: #7bebcf; }
+.ubuntu-island-theme-aurora .ubuntu-island-history, .ubuntu-island-theme-aurora .ubuntu-island-gauge { color: #7bebcf; }
 .ubuntu-island-theme-aurora .ubuntu-island-network-down { color: #ed89d3; }
 .ubuntu-island-theme-aurora .ubuntu-island-network-up { color: #86ecd4; }
 .ubuntu-island-theme-aurora .ubuntu-island-history-network { -ubuntu-island-chart-down: #ed89d3; -ubuntu-island-chart-up: #86ecd4; }
@@ -1041,7 +1054,7 @@
 .ubuntu-island-theme-sunset .ubuntu-island-calendar-month { border-color: rgba(255,200,157,0.11); }
 .ubuntu-island-theme-sunset .ubuntu-island-notification { border-color: rgba(255,200,157,0.09); }
 .ubuntu-island-theme-sunset .ubuntu-island-notification-card:hover { background-color: rgba(255,200,157,0.08); }
-.ubuntu-island-theme-sunset .ubuntu-island-history { color: #ffb479; }
+.ubuntu-island-theme-sunset .ubuntu-island-history, .ubuntu-island-theme-sunset .ubuntu-island-gauge { color: #ffb479; }
 .ubuntu-island-theme-sunset .ubuntu-island-network-down { color: #85fff8; }
 .ubuntu-island-theme-sunset .ubuntu-island-network-up { color: #ffbb85; }
 .ubuntu-island-theme-sunset .ubuntu-island-history-network { -ubuntu-island-chart-down: #85fff8; -ubuntu-island-chart-up: #ffbb85; }
@@ -1094,7 +1107,7 @@
 .ubuntu-island-theme-mocha .ubuntu-island-calendar-month { border-color: rgba(238,209,175,0.11); }
 .ubuntu-island-theme-mocha .ubuntu-island-notification { border-color: rgba(238,209,175,0.09); }
 .ubuntu-island-theme-mocha .ubuntu-island-notification-card:hover { background-color: rgba(238,209,175,0.08); }
-.ubuntu-island-theme-mocha .ubuntu-island-history { color: #e8c092; }
+.ubuntu-island-theme-mocha .ubuntu-island-history, .ubuntu-island-theme-mocha .ubuntu-island-gauge { color: #e8c092; }
 .ubuntu-island-theme-mocha .ubuntu-island-network-down { color: #9be8ea; }
 .ubuntu-island-theme-mocha .ubuntu-island-network-up { color: #eac59b; }
 .ubuntu-island-theme-mocha .ubuntu-island-history-network { -ubuntu-island-chart-down: #9be8ea; -ubuntu-island-chart-up: #eac59b; }

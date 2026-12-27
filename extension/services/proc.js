@@ -28,9 +28,15 @@ export function memoryUsage(text) {
     const total = field('MemTotal');
     const available = field('MemAvailable');
     if (total === null || available === null || total <= 0) return null;
+    const swapTotal = field('SwapTotal'), swapFree = field('SwapFree');
+    const hasSwap = swapTotal !== null && swapFree !== null && swapTotal > 0;
     return {
         usedBytes: Math.max(0, total - available) * 1024, // meminfo reports kB
+        totalBytes: total * 1024,
         percent: Math.max(0, Math.min(100, 100 * (total - available) / total)),
+        // Machines without swap report a zero total; leave the swap fields null.
+        swapUsedBytes: hasSwap ? Math.max(0, swapTotal - swapFree) * 1024 : null,
+        swapPercent: hasSwap ? Math.max(0, Math.min(100, 100 * (swapTotal - swapFree) / swapTotal)) : null,
     };
 }
 
@@ -49,8 +55,64 @@ export function countCores(text) {
     return text.split('\n').filter(line => /^cpu\d+\s/.test(line)).length;
 }
 
+// The same idle/total counters as parseCpu, one entry per cpuN row in order.
+// A malformed row yields null so one bad core cannot hide the others.
+export function parseCores(text) {
+    return text.split('\n').filter(line => /^cpu\d+\s/.test(line)).map(line => {
+        try { return parseCpu(line.replace(/^cpu\d+/, 'cpu')); } catch { return null; }
+    });
+}
+
+export function corePercents(previous, current) {
+    if (!previous || previous.length !== current.length) return null;
+    return current.map((core, index) =>
+        core && previous[index] ? cpuPercent(previous[index], core) : null);
+}
+
+// Folds many logical cores into at most `limit` bars, keeping the busiest core
+// of each group so one saturated core stays visible on large machines.
+export function coreBars(percents, limit = 16) {
+    if (!percents?.length) return [];
+    const size = Math.ceil(percents.length / Math.max(1, limit));
+    const bars = [];
+    for (let start = 0; start < percents.length; start += size) {
+        const group = percents.slice(start, start + size).filter(Number.isFinite);
+        bars.push(group.length ? Math.max(...group) : null);
+    }
+    return bars;
+}
+
+// hwmon drivers that report the CPU package (or die) as temp1, best first.
+const CPU_SENSORS = ['coretemp', 'k10temp', 'zenpower', 'cpu_thermal', 'soc_thermal'];
+
+// `names` maps an hwmon directory to its driver name. Returns the temp1 input
+// of the preferred CPU sensor, or null when none is known.
+export function cpuTemperaturePath(names) {
+    let best = null;
+    for (const [dir, name] of Object.entries(names)) {
+        const rank = CPU_SENSORS.indexOf(String(name).trim());
+        if (rank >= 0 && (!best || rank < best.rank)) best = {dir, rank};
+    }
+    return best ? `${best.dir}/temp1_input` : null;
+}
+
+// hwmon reports millidegrees Celsius; reject values no CPU sensor produces.
+export function parseTemperature(text) {
+    const value = Number(String(text).trim()) / 1000;
+    return Number.isFinite(value) && value > -40 && value < 150 && String(text).trim() !== '' ? value : null;
+}
+
+export function diskUsage(size, free) {
+    if (!Number.isFinite(size) || !Number.isFinite(free) || size <= 0 || free < 0) return null;
+    const freeBytes = Math.min(size, free);
+    return {sizeBytes: size, freeBytes, percent: 100 * (size - freeBytes) / size};
+}
+
 export function formatCapacity(bytes) {
     if (!Number.isFinite(bytes) || bytes < 0) return '—';
+    // Disks reach terabytes; a decimal adds nothing at three digits.
+    if (bytes >= 1000 * 1024 ** 3) return `${(bytes / 1024 ** 4).toFixed(1)} TB`;
+    if (bytes >= 100 * 1024 ** 3) return `${Math.round(bytes / 1024 ** 3)} GB`;
     if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
     if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
     return `${Math.round(bytes / 1024)} kB`;

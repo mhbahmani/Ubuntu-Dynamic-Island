@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import * as proc from '../extension/services/proc.js';
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
+// Results come from the vm realm; compare plain copies.
+const plain = value => JSON.parse(JSON.stringify(value));
 function harness() {
     const files = {
         '/proc/stat': 'cpu 100 0 100 800 0 0 0 0 0 0\ncpu0 1 2 3 4',
@@ -13,13 +15,17 @@ function harness() {
         '/proc/net/dev': 'header\nheader\neth0: 100 0 0 0 0 0 0 0 200 0 0 0 0 0 0 0',
         '/proc/loadavg': '0.25 0.5 0.5 1/20 100',
         '/proc/net/ipv6_route': '',
+        '/sys/class/hwmon/hwmon1/name': 'acpitz\n',
+        '/sys/class/hwmon/hwmon3/name': 'coretemp\n',
+        '/sys/class/hwmon/hwmon3/temp1_input': '54000\n',
     };
+    const disk = {size: 1000, free: 250, queries: 0};
     const timers = new Map(), events = [], held = [];
     const failures = new Set(), stalls = new Set();
     let id = 0, now = 1;
     const timer = (type, callback) => { timers.set(++id, {type, callback}); return id; };
     const source = readFileSync(new URL('../extension/services/system.js', import.meta.url), 'utf8')
-        .replace(/^import .*;\n/gm, '').replace('export class ', 'class ');
+        .replace(/^import [^;]*;\n/gm, '').replace('export class ', 'class ');
     const Monitor = vm.runInNewContext(`${source}\nSystemMonitor`, {...proc, TextDecoder, console,
         Gio: {
             Cancellable: class {
@@ -33,25 +39,34 @@ function harness() {
                     if (finished) return;
                     finished = true;
                     callback({load_contents_finish() {
-                        if (cancel.cancelled || failures.has(path)) throw Error('read failed');
+                        if (cancel.cancelled || failures.has(path) || contents === undefined) throw Error('read failed');
                         return [true, new TextEncoder().encode(contents)];
                     }}, {});
                 };
                 cancel.callbacks.push(() => queueMicrotask(finish));
                 if (stalls.has(path)) held.push(finish);
                 else queueMicrotask(finish);
+            },
+            query_filesystem_info_async(_attributes, _priority, cancel, callback) {
+                disk.queries++;
+                queueMicrotask(() => callback({query_filesystem_info_finish() {
+                    if (cancel.cancelled || failures.has('disk')) throw Error('statfs failed');
+                    return {get_attribute_uint64: key => key.endsWith('size') ? disk.size : disk.free};
+                }}, {}));
             }})},
         },
         GLib: {PRIORITY_DEFAULT: 0, SOURCE_REMOVE: false, SOURCE_CONTINUE: true,
             get_monotonic_time: () => now * 1e6,
+            get_home_dir: () => '/home/user',
             timeout_add_seconds: (_priority, _seconds, callback) => timer('sample', callback),
             timeout_add: (_priority, _ms, callback) => timer('deadline', callback),
             Source: {remove: id => timers.delete(id)},
         },
     });
-    const monitor = new Monitor(state => events.push(state), 1);
-    return {monitor, files, events, timers, failures, stalls, held,
-        advance: () => { now++; },
+    const details = [];
+    const monitor = new Monitor(state => events.push(state), 1, detail => details.push(detail));
+    return {monitor, files, events, details, disk, timers, failures, stalls, held,
+        advance: (seconds = 1) => { now += seconds; },
         expire: () => { for (const [id, t] of timers) if (t.type === 'deadline') { timers.delete(id); t.callback(); } },
     };
 }
@@ -102,5 +117,64 @@ test('stop and immediate restart discard late samples from the previous run', as
     await flush();
     assert.equal(h.events.length, 1);
     assert.equal(h.timers.size, 1);
+    h.monitor.stop();
+});
+
+test('per-core load, swap and interface totals ride along with each sample', async () => {
+    const h = harness();
+    h.files['/proc/stat'] = 'cpu 100 0 100 800 0 0 0 0 0 0\ncpu0 50 0 50 400 0 0 0 0\ncpu1 50 0 50 400 0 0 0 0';
+    h.files['/proc/meminfo'] = 'MemTotal: 1000 kB\nMemAvailable: 400 kB\nSwapTotal: 200 kB\nSwapFree: 150 kB';
+    h.monitor.start(); await flush();
+    assert.equal(h.events[0].cores, null);
+    h.files['/proc/stat'] = 'cpu 120 0 120 860 0 0 0 0 0 0\ncpu0 70 0 50 410 0 0 0 0\ncpu1 50 0 50 430 0 0 0 0';
+    h.advance(); await h.monitor._tick();
+    const last = h.events.at(-1);
+    assert.deepEqual(plain(last.cores.map(Math.round)), [67, 0]);
+    assert.equal(last.memoryTotal, 1000 * 1024);
+    assert.equal(last.swapUsed, 50 * 1024);
+    assert.equal(last.swapPercent, 25);
+    assert.equal(last.rxTotal, 100);
+    assert.equal(last.txTotal, 200);
+    h.monitor.stop();
+});
+
+test('temperature and disk are read only while the detail is active', async () => {
+    const h = harness();
+    h.monitor.start(); await flush();
+    assert.equal(h.details.length, 0);
+    assert.equal(h.disk.queries, 0);
+    h.monitor.setDetailActive(true); await flush(); await flush();
+    assert.deepEqual(plain(h.details.at(-1)), {temperature: 54, disk: {sizeBytes: 1000, freeBytes: 250, percent: 75}});
+    // Later samples reuse the disk reading until it is 30 seconds old.
+    h.files['/sys/class/hwmon/hwmon3/temp1_input'] = '61500';
+    h.advance(); await h.monitor._readDetail();
+    assert.equal(h.details.at(-1).temperature, 61.5);
+    assert.equal(h.disk.queries, 1);
+    h.advance(30); await h.monitor._readDetail();
+    assert.equal(h.disk.queries, 2);
+    h.monitor.setDetailActive(false);
+    const count = h.details.length;
+    h.advance(30); await h.monitor._readDetail();
+    assert.equal(h.details.length, count);
+    assert.equal(h.disk.queries, 2);
+    h.monitor.stop();
+});
+
+test('missing sensors and failed statfs hide only their own reading', async () => {
+    const h = harness();
+    delete h.files['/sys/class/hwmon/hwmon3/name'];
+    h.failures.add('disk');
+    h.monitor.start(); h.monitor.setDetailActive(true); await flush(); await flush();
+    assert.deepEqual(plain(h.details.at(-1)), {temperature: null, disk: null});
+    h.monitor.stop();
+});
+
+test('hiding the tab mid-read drops the late detail result', async () => {
+    const h = harness(); h.stalls.add('/sys/class/hwmon/hwmon3/temp1_input');
+    h.monitor.start(); h.monitor.setDetailActive(true); await flush(); await flush();
+    h.monitor.setDetailActive(false);
+    for (const finish of h.held) finish();
+    await flush();
+    assert.equal(h.details.length, 0);
     h.monitor.stop();
 });

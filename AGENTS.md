@@ -138,10 +138,16 @@ features. This extension runs inside GNOME Shell: blocking it blocks the desktop
   Add the schema choice, then run `node scripts/generate/theme-css.mjs` to regenerate the
   stylesheet block. Tests enforce contrast (text ≥ 7:1, secondary/accent ≥ 4.5:1,
   button text ≥ 4.5:1) and that the generated CSS is current. Never hand-edit it.
-- Charts use the existing metrics sampler and four 60-sample typed buffers.
-  Never add a per-frame animation, independent polling, or hidden repaint loop.
-  CPU/memory use fixed percentage scales; network shares an automatic scale,
-  with download above the baseline and upload below. Reset on interface changes.
+- The System tab shows CPU, memory and disk as rings (`ui/gauges.js`), per-core
+  bars and a swap bar, all fed by the existing metrics sampler. Only network keeps
+  a history chart: two 60-sample typed buffers on a shared automatic scale, with
+  download above the baseline and upload below; reset on interface changes.
+  Never add a per-frame animation, independent polling, or hidden repaint loop;
+  gauges repaint only when a mapped value changes.
+- CPU temperature and home-disk usage are tab-only details: `SystemMonitor`
+  reads them only while `setDetailActive()` reports the System tab visible
+  (temperature each sample, disk statfs at most every 30 s). The hwmon CPU
+  sensor is probed once; without one, the temperature stays hidden.
 - Notch bandwidth uses raw rates with `compactRate()` in `services/format.js`.
   Reserve fixed widths from worst-case templates in `ui/pill.js`, recomputing
   for font/style/scale changes rather than the current traffic value. Keep full
@@ -171,12 +177,12 @@ features. This extension runs inside GNOME Shell: blocking it blocks the desktop
   zone's events, never by polling. See `ui/auto-hide.js`.
 - The media title eye toggle and middle-click on the notch change only the
   collapsed title (`pill-show-title`); keep the playback icon visible.
-- Keep load average and used-memory values compact on the CPU/MEMORY heading
-  line; omit “load” and “used”, keep the percentage, and preserve accessible labels.
-- Metric names and inline secondary values share one expanding markup label;
-  verify its allocated width at narrow card widths and enlarged text. At larger
-  fonts, move the percentage below only when necessary. Measure against available
-  card width, not an already oversized child; verify percentage bounds too.
+- Keep secondary System values compact: load average beside the CPU heading,
+  memory as “3.5 of 7.8 GB”; omit “load” and “used”, keep the percentage inside
+  each ring, and preserve accessible labels.
+- Rings are sized in em so the percentage fits at enlarged text; verify tiles
+  at narrow card widths and enlarged text, and that nothing is ellipsized or
+  crosses the card edge.
 - Opening focuses the surface; Tab then enters the controls. The selected tab
   shows its theme accent (icon colour and one shared `ubuntu-island-tab-slider`
   marker that glides between tabs at 75% of the opening duration, instant with

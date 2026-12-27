@@ -65,7 +65,7 @@ export function themeBlock(theme) {
         // Notification rows: hairline separators and a soft hover, no boxes.
         `${sel('.ubuntu-island-notification')} { border-color: ${rgba(surface, 0.09)}; }`,
         `${sel('.ubuntu-island-notification-card:hover')} { background-color: ${rgba(surface, 0.08)}; }`,
-        `${sel('.ubuntu-island-history')} { color: ${theme.history}; }`,
+        `${sel('.ubuntu-island-history', '.ubuntu-island-gauge')} { color: ${theme.history}; }`,
         `${sel('.ubuntu-island-network-down')} { color: ${theme.chartDown}; }`,
         `${sel('.ubuntu-island-network-up')} { color: ${theme.chartUp}; }`,
         `${sel('.ubuntu-island-history-network')} { -ubuntu-island-chart-down: ${theme.chartDown}; ` +

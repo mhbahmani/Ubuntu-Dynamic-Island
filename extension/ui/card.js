@@ -8,6 +8,7 @@ import {CommuteView} from './commute-view.js';
 import {WeatherView} from './weather-view.js';
 import {NotificationsView} from './notifications-view.js';
 import {HistoryChart} from './charts.js';
+import {RingGauge, BarStrip, MeterBar} from './gauges.js';
 import {invalidateBackdrop} from './backdrop.js';
 import St from 'gi://St';
 import Gio from 'gi://Gio';
@@ -19,7 +20,7 @@ import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import {icon, label, row, column, button, pct, setEnabled, notchToggle} from './widgets.js';
 import {formatTime, clampFraction} from '../services/format.js';
 import {pageDirection} from '../services/presentation.js';
-import {formatCapacity} from '../services/proc.js';
+import {formatCapacity, coreBars} from '../services/proc.js';
 import {THEMES, DEFAULT_THEME, artworkPalette} from '../services/themes.js';
 
 // Symbolic theme artwork uses a 16px grid. Keep the native size and an even
@@ -33,6 +34,16 @@ export const TAB_MAX_WIDTH = 44;
 // display and capped by the monitor budget.
 export const REGULAR_HEIGHT = 248;
 export const GROWING_PAGES = new Set(['notifications', 'agents']);
+// "3.5 of 7.8 GB": one unit when both sides share it.
+function capacityPair(used, total) {
+    if (used == null) return '—';
+    const a = formatCapacity(used);
+    if (total == null) return a;
+    const b = formatCapacity(total);
+    const unit = a.split(' ')[1];
+    return unit === b.split(' ')[1] ? `${a.split(' ')[0]} of ${b}` : `${a} of ${b}`;
+}
+
 const settingsIcon = new Gio.FileIcon({file: Gio.File.new_for_uri(import.meta.url).get_parent().get_parent()
     .resolve_relative_path('assets/icons/hicolor/scalable/actions/ubuntu-island-settings-symbolic.svg')});
 
@@ -143,6 +154,8 @@ export class Card {
             this._navigationFit = 0;
             if (this._sliderSnap) GLib.Source.remove(this._sliderSnap);
             this._sliderSnap = 0;
+            if (this._systemFit) GLib.Source.remove(this._systemFit);
+            this._systemFit = 0;
         });
         // Hiding the card mid-hover never delivers a leave-event on Wayland,
         // so hover highlights survive into the next expand and read as a
@@ -339,6 +352,31 @@ export class Card {
         // Showing or hiding modules changes the tab strip, not the bar.
         this._tabStrip.connect('notify::allocation', () => this._queueNavigationFit());
         this._pageCaption.connect('style-changed', () => this._queueNavigationFit());
+    }
+
+    _queueSystemFit() {
+        if (this._systemFit || !this._systemRows || !this.actor.mapped) return;
+        // Style changes arrive mid-layout; measure once they settle.
+        this._systemFit = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._systemFit = 0;
+            this._fitSystem();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _fitSystem() {
+        if (!this.actor.width) return;
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        // Child minimum widths can already exceed the scroll viewport, so
+        // measure against the fixed card width, not the row's allocation.
+        const available = this.actor.width - this._body.get_theme_node().get_horizontal_padding() - 2 * scale;
+        for (const {box, inset} of this._systemRows) {
+            const tiles = box.get_children().filter(child => child.visible);
+            const spacing = box.get_theme_node().get_length('spacing');
+            const needed = tiles.reduce((sum, tile) => sum + tile.get_preferred_width(-1)[0], 0) +
+                spacing * Math.max(0, tiles.length - 1);
+            box.vertical = needed > available - inset();
+        }
     }
 
     _queueNavigationFit() {
@@ -747,56 +785,89 @@ export class Card {
         section.header.hide();
         section.box.add_style_class_name('ubuntu-island-system-section');
         section.content.add_style_class_name('ubuntu-island-system-content');
-        const metrics = row('ubuntu-island-metrics');
-        const tile = name => {
-            const box = column('ubuntu-island-metric ubuntu-island-history-tile');
+        // A ring with the percentage, then a column for its name and details.
+        const tile = (name, css = '', valueClass) => {
+            const box = row(`ubuntu-island-metric ubuntu-island-gauge-tile ${css}`);
             box.x_expand = true;
+            const gauge = new RingGauge(valueClass);
+            box.add_child(gauge.actor);
+            const details = column('ubuntu-island-gauge-details');
+            details.x_expand = true;
+            box.add_child(details);
             const heading = row('ubuntu-island-metric-heading');
             const title = label(name, 'ubuntu-island-metric-name', false);
             title.x_expand = true;
             heading.add_child(title);
-            const value = label('—', 'ubuntu-island-metric-value', false);
-            value.x_align = Clutter.ActorAlign.END;
-            heading.add_child(value);
-            // Honor enlarged text: keep the name and secondary value together,
-            // moving only the percentage below when one line cannot fit.
-            const fit = () => {
-                if (heading.width <= 0) return;
-                const needed = title.get_preferred_width(-1)[1] + value.get_preferred_width(-1)[1]
-                    + heading.get_theme_node().get_length('spacing');
-                const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-                // Child minimum widths can already exceed the scroll viewport.
-                // Use the fixed card width, not that oversized child allocation.
-                const available = (this.actor.width
-                    - this._body.get_theme_node().get_horizontal_padding()
-                    - metrics.get_theme_node().get_length('spacing')) / 2
-                    - box.get_theme_node().get_horizontal_padding() - 2 * scale;
-                heading.vertical = needed > available;
-            };
-            heading.connect('notify::width', fit);
-            box.add_child(heading);
-            const chart = new HistoryChart();
-            box.add_child(chart.actor);
-            metrics.add_child(box);
-            return {value, title, chart, fit};
+            details.add_child(heading);
+            return {box, gauge, value: gauge.label, title, heading, details};
         };
+        const top = row('ubuntu-island-metrics');
         this._cpu = tile('CPU');
+        // A small number beside the heading; hidden without a CPU sensor.
+        this._temperature = label('', 'ubuntu-island-metric-sub ubuntu-island-temperature', false);
+        this._temperature.hide();
+        this._cpu.heading.add_child(this._temperature);
+        this._coreBars = new BarStrip();
+        this._cpu.details.add_child(this._coreBars.actor);
+        top.add_child(this._cpu.box);
+
         this._ram = tile('MEMORY');
-        section.content.add_child(metrics);
+        this._memoryTotal = label('—', 'ubuntu-island-metric-sub', false);
+        this._ram.details.add_child(this._memoryTotal);
+        // Swap sits at the bottom of the tile; hidden on machines without it.
+        this._swap = column('ubuntu-island-meter-group');
+        this._swap.y_expand = true;
+        this._swap.y_align = Clutter.ActorAlign.END;
+        this._swapLabel = label('', 'ubuntu-island-metric-sub', false);
+        this._swap.add_child(this._swapLabel);
+        this._swapBar = new MeterBar();
+        this._swap.add_child(this._swapBar.actor);
+        this._swap.hide();
+        this._ram.details.add_child(this._swap);
+        top.add_child(this._ram.box);
+        section.content.add_child(top);
+
+        const bottom = row('ubuntu-island-metrics');
+        // Each row stacks its tiles when enlarged text makes them wider than
+        // the card, so nothing is clipped at the right edge.
+        this._systemRows = [{box: top, inset: () => 0}, {box: bottom, inset: () => 0}];
+        section.content.connect('style-changed', () => this._queueSystemFit());
+        section.content.connect('notify::mapped', () => this._queueSystemFit());
+        this.actor.connect('notify::width', () => this._queueSystemFit());
         const network = column('ubuntu-island-metric ubuntu-island-history-tile');
+        network.x_expand = true;
         const rates = row('ubuntu-island-network-rates');
-        this._rx = label('↓ —', 'ubuntu-island-network-down');
-        this._rx.x_expand = true;
-        this._tx = label('↑ —', 'ubuntu-island-network-up');
+        this._rx = label('↓ —', 'ubuntu-island-network-down', false);
+        this._tx = label('↑ —', 'ubuntu-island-network-up', false);
+        this._tx.x_expand = true;
         rates.add_child(this._rx);
         rates.add_child(this._tx);
         rates.add_child(notchToggle(this._settings, 'pill-show-network', 'network rates'));
         network.add_child(rates);
+        // Very large text stacks the two rates rather than cutting them off.
+        this._systemRows.unshift({box: rates,
+            inset: () => network.get_theme_node().get_horizontal_padding() + 2 * St.ThemeContext.get_for_stage(global.stage).scale_factor});
         this._networkChart = new HistoryChart(true);
+        // The chart takes any height the disk tile adds to the row.
+        this._networkChart.actor.y_expand = true;
         network.add_child(this._networkChart.actor);
-        section.content.add_child(network);
-        this._iface = label('Network: detecting…', 'ubuntu-island-source');
-        section.content.add_child(this._iface);
+        // Interface names such as wlp0s20f3 plus totals wrap on narrow cards.
+        this._iface = label('Network: detecting…', 'ubuntu-island-source', false);
+        this._iface.clutter_text.line_wrap = true;
+        network.add_child(this._iface);
+        bottom.add_child(network);
+
+        // Disk reads only while this tab shows, so the tile waits for its
+        // first reading; until then the network tile takes the whole row.
+        this._disk = tile('DISK', 'ubuntu-island-disk-tile',
+            'ubuntu-island-metric-value ubuntu-island-ring-value ubuntu-island-disk-value');
+        this._disk.box.x_expand = false;
+        this._diskFree = label('—', 'ubuntu-island-metric-sub', false);
+        this._disk.details.add_child(this._diskFree);
+        this._disk.details.add_child(label('free', 'ubuntu-island-metric-sub', false));
+        this._disk.box.hide();
+        bottom.add_child(this._disk.box);
+        section.content.add_child(bottom);
     }
 
     _buildAudio() {
@@ -1021,33 +1092,70 @@ export class Card {
 
     renderSystem(state) {
         if (!this._cpu || !state) return;
-        // Percentages stay the primary figures; load and used memory ride
-        // along on the heading line without redundant words.
-        this._cpu.value.text = pct(state.cpu);
+        // Percentages stay the primary figures; load rides along on the
+        // heading line without redundant words.
+        this._cpu.gauge.set(state.cpu);
+        this._ram.gauge.set(state.memory);
         const load = Number.isFinite(state.loadAvg) ? state.loadAvg.toFixed(2) : '';
-        const used = state.memoryUsed == null ? '' : formatCapacity(state.memoryUsed);
         this._cpu.title.clutter_text.set_markup(`CPU <span size="smaller" weight="normal">${load}</span>`);
-        this._ram.title.clutter_text.set_markup(`MEMORY <span size="smaller" weight="normal">${used}</span>`);
-        this._ram.value.text = pct(state.memory);
-        this._cpu.fit();
-        this._ram.fit();
         this._cpu.value.accessible_name = state.cpu == null
             ? 'CPU usage unavailable' : `CPU usage ${Math.round(state.cpu)} percent`;
         this._cpu.title.accessible_name = state.loadAvg == null
             ? 'Load average unavailable' : `1-minute load average ${state.loadAvg.toFixed(2)}`;
-        this._ram.title.accessible_name = state.memoryUsed == null
-            ? 'Memory usage unavailable' : `Memory used ${formatCapacity(state.memoryUsed)}`;
+        const bars = coreBars(state.cores);
+        this._coreBars.set(bars);
+        const busiest = Math.max(...bars.filter(Number.isFinite));
+        this._coreBars.actor.accessible_name = Number.isFinite(busiest)
+            ? `${state.cores.length} cores, busiest at ${Math.round(busiest)} percent` : 'Per-core usage unavailable';
+
+        this._ram.value.accessible_name = state.memory == null
+            ? 'Memory usage unavailable' : `Memory usage ${Math.round(state.memory)} percent`;
+        this._memoryTotal.text = capacityPair(state.memoryUsed, state.memoryTotal);
+        this._memoryTotal.accessible_name = state.memoryUsed == null
+            ? 'Memory usage unavailable'
+            : `Memory used ${formatCapacity(state.memoryUsed)}${state.memoryTotal == null ? '' : ` of ${formatCapacity(state.memoryTotal)}`}`;
+        this._swap.visible = state.swapUsed != null;
+        if (this._swap.visible) {
+            this._swapLabel.text = `Swap ${formatCapacity(state.swapUsed)}`;
+            this._swapBar.set(state.swapPercent);
+            this._swap.accessible_name = `Swap used ${formatCapacity(state.swapUsed)}, ${Math.round(state.swapPercent)} percent`;
+        }
+
         this._rx.text = `↓ ${state.rx ?? '—'}`;
         this._tx.text = `↑ ${state.tx ?? '—'}`;
-        this._cpu.chart.push(state.cpu);
-        this._ram.chart.push(state.memory);
         if (this._networkIface !== state.iface) this._networkChart.clear();
         this._networkIface = state.iface;
         this._networkChart.push(state.rxBytes, state.txBytes);
         this._rx.accessible_name = `Download ${state.rx ?? 'unavailable'}`;
         this._tx.accessible_name = `Upload ${state.tx ?? 'unavailable'}`;
-        this._iface.text = `${state.iface ?? 'Network unavailable'} · ${60 * this._settings.get_int('metrics-interval')}s history`;
+        const iface = state.iface ?? 'Network unavailable';
+        const totals = state.rxTotal != null && state.txTotal != null;
+        this._iface.text = totals
+            ? `${iface} · ↓ ${formatCapacity(state.rxTotal)} ↑ ${formatCapacity(state.txTotal)}` : iface;
+        this._iface.accessible_name = totals
+            ? `${iface}: ${formatCapacity(state.rxTotal)} received and ${formatCapacity(state.txTotal)} sent since it connected`
+            : iface;
+    }
 
+    // Temperature and disk arrive only while this tab is visible.
+    renderSystemDetail(detail) {
+        if (!this._cpu || !detail) return;
+        const celsius = detail.temperature;
+        this._temperature.visible = Number.isFinite(celsius);
+        if (this._temperature.visible) {
+            const fahrenheit = this._settings.get_string('weather-units') === 'fahrenheit';
+            const value = Math.round(fahrenheit ? celsius * 9 / 5 + 32 : celsius);
+            this._temperature.text = `${value}°`;
+            this._temperature.accessible_name = `CPU temperature ${value} degrees ${fahrenheit ? 'Fahrenheit' : 'Celsius'}`;
+        }
+        const disk = detail.disk;
+        if (this._disk.box.visible !== Boolean(disk)) this._queueSystemFit();
+        this._disk.box.visible = Boolean(disk);
+        if (!disk) return;
+        this._disk.gauge.set(disk.percent);
+        this._diskFree.text = formatCapacity(disk.freeBytes);
+        this._disk.value.accessible_name = `Home disk ${Math.round(disk.percent)} percent full`;
+        this._diskFree.accessible_name = `${formatCapacity(disk.freeBytes)} free of ${formatCapacity(disk.sizeBytes)}`;
     }
 
     renderAudio(state) {

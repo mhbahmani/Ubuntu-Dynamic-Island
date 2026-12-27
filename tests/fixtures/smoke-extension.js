@@ -748,10 +748,15 @@ export default class Smoke extends UbuntuIsland {
         if (this._media) this._media.positionSec = () => 72;
         for (let i = 0; i < 60; i++) this._renderSystem({
             cpu: 24 + 16 * Math.sin(i / 5), memory: 48 + 4 * Math.sin(i / 12),
-            loadAvg: 1.44, memoryUsed: 3.5 * 1024 ** 3,
+            loadAvg: 1.44, memoryUsed: 3.5 * 1024 ** 3, memoryTotal: 7.8 * 1024 ** 3,
+            cores: [8, 22, 5, 61, 12, 9, 30, 4, 14, 7, 19, 3].map(v => v + 4 * Math.sin(i / 3)),
+            swapUsed: 0.2 * 1024 ** 3, swapPercent: 6,
             iface: 'wlan0', rx: '2.4 MB/s', tx: '128 KB/s',
             rxBytes: 1e6 + 8e5 * Math.sin(i / 4), txBytes: 2e5 + 1e5 * Math.sin(i / 3),
+            rxTotal: 1.8 * 1024 ** 3, txTotal: 210 * 1024 ** 2,
         });
+        this._card.renderSystemDetail({temperature: 54,
+            disk: {sizeBytes: 390 * 1024 ** 3, freeBytes: 148 * 1024 ** 3, percent: 62}});
         const audio = {available: true, volume: 0.64, muted: false, outputs: [
             {id: 1, name: 'Built-in speakers', active: true},
             {id: 2, name: 'HDMI / DisplayPort', active: false},
@@ -1432,13 +1437,21 @@ export default class Smoke extends UbuntuIsland {
         this._card.selectPage('media');
         await delay(100);
         let hiddenRepaints = 0;
-        const chart = this._card._cpu.chart;
+        const chart = this._card._networkChart;
+        const gauges = [this._card._cpu.gauge.area, this._card._coreBars.area, this._card._swapBar.area];
         const repaintSignal = chart.actor.connect('repaint', () => hiddenRepaints++);
-        for (let i = 0; i < 100; i++) chart.push(25);
+        const gaugeSignals = gauges.map(area => area.connect('repaint', () => hiddenRepaints++));
+        for (let i = 0; i < 100; i++) {
+            chart.push(25 * i, 10 * i);
+            this._card._cpu.gauge.set(i % 100);
+            this._card._coreBars.set([i % 100, 5]);
+            this._card._swapBar.set(i % 100);
+        }
         await delay(100);
-        assert(hiddenRepaints === 0, 'Hidden chart repainted');
+        assert(hiddenRepaints === 0, 'Hidden chart or gauge repainted');
         assert(chart.series[0].count === 60, 'History grew beyond its bound');
         chart.actor.disconnect(repaintSignal);
+        gauges.forEach((area, i) => area.disconnect(gaugeSignals[i]));
 
         // Exercise an actual GTK preferences window in this private compositor.
         const launch = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
@@ -1634,18 +1647,27 @@ export default class Smoke extends UbuntuIsland {
         this._island.expand();
         await this._capture('narrow-system');
         this._checkNavigationAlignment();
-        for (const metric of [this._card._cpu, this._card._ram]) {
+        for (const metric of [this._card._cpu, this._card._ram, this._card._disk]) {
             const title = metric.title;
             assert(!title.clutter_text.get_layout().is_ellipsized(), 'Metric heading was ellipsized');
+            assert(metric.box.visible, 'System tile hidden with sample data');
         }
+        for (const text of [this._card._memoryTotal, this._card._swapLabel, this._card._diskFree, this._card._temperature])
+            assert(text.visible && !text.clutter_text.get_layout().is_ellipsized(), 'System detail was hidden or ellipsized');
         const desktopText = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         const oldTextScale = desktopText.get_double('text-scaling-factor');
         for (const scale of [1.25, 1.5]) {
             desktopText.set_double('text-scaling-factor', scale);
             await this._capture(`large-text-${scale}`);
             this._checkNavigationAlignment();
-            for (const metric of [this._card._cpu, this._card._ram]) {
+            await delay(100); // the System rows restack on an idle after style changes
+            for (const metric of [this._card._cpu, this._card._ram, this._card._disk]) {
                 const layout = metric.title.clutter_text.get_layout();
+                assert(metric.value.width <= metric.gauge.area.width, 'Large percentage overflowed its ring');
+                const [cardLeft] = this._card.actor.get_transformed_position();
+                const [tileX] = metric.box.get_transformed_position();
+                const [tileWidth] = metric.box.get_transformed_size();
+                assert(tileX + tileWidth <= cardLeft + this._card.actor.width + 1, 'System tile crossed the card edge');
                 assert(!layout.is_ellipsized(), 'Large metric heading was ellipsized');
                 assert(!metric.value.clutter_text.get_layout().is_ellipsized(), 'Large metric percentage was ellipsized');
                 const [left] = this._card.actor.get_transformed_position();

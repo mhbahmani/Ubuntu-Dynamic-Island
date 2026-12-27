@@ -136,10 +136,15 @@ export function sampleDevices(preview, sampleMetrics) {
         preview._system.stop();
         for (let i = 0; i < 60; i++) preview._renderSystem({
             cpu: 24 + 16 * Math.sin(i / 5), memory: 48 + 4 * Math.sin(i / 12),
-            loadAvg: 1.44, memoryUsed: 3.5 * 1024 ** 3,
+            loadAvg: 1.44, memoryUsed: 3.5 * 1024 ** 3, memoryTotal: 7.8 * 1024 ** 3,
+            cores: [8, 22, 5, 61, 12, 9, 30, 4, 14, 7, 19, 3].map(v => v + 4 * Math.sin(i / 3)),
+            swapUsed: 0.2 * 1024 ** 3, swapPercent: 6,
             iface: 'wlan0 (sample)', rx: '2.4 MB/s', tx: '128 KB/s',
             rxBytes: 1e6 + 8e5 * Math.sin(i / 4), txBytes: 2e5 + 1e5 * Math.sin(i / 3),
+            rxTotal: 1.8 * 1024 ** 3, txTotal: 210 * 1024 ** 2,
         });
+        preview._card.renderSystemDetail({temperature: 54,
+            disk: {sizeBytes: 390 * 1024 ** 3, freeBytes: 148 * 1024 ** 3, percent: 62}});
     }
 }
 

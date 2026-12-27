@@ -111,7 +111,7 @@ export default class UbuntuIsland extends Extension {
             notificationsDismiss: ids => this._notifications?.dismiss(ids),
             notificationsClear: () => this._notifications?.clear(),
             notificationsDoNotDisturb: enabled => this._notifications?.setDoNotDisturb(enabled),
-            pageChanged: () => { this._syncWeather(); this._syncMediaViews(); this._syncProgressTimer(); this._syncCalendarEvents(); this._syncNotificationsSeen(); },
+            pageChanged: () => { this._syncWeather(); this._syncSystemDetail(); this._syncMediaViews(); this._syncProgressTimer(); this._syncCalendarEvents(); this._syncNotificationsSeen(); },
         });
         this._island = new IslandSurface({
             settings: this._settings,
@@ -126,7 +126,7 @@ export default class UbuntuIsland extends Extension {
             },
             onSwitchTab: direction => this._card.cyclePage(direction),
             onEscape: () => !this._card.quickAskOpen && this._card._page === 'agents' && this._card._agentsView.handleEscape(),
-            onStateChange: () => { if (this._island?.expanded) this._pill.endPeek(false); this._autoHide?.sync(); this._syncProgressTimer(); this._renderPill(); this._syncWeather(); this._syncMediaViews(); this._syncCalendarEvents(); this._syncNotificationsSeen(); },
+            onStateChange: () => { if (this._island?.expanded) this._pill.endPeek(false); this._autoHide?.sync(); this._syncProgressTimer(); this._renderPill(); this._syncWeather(); this._syncSystemDetail(); this._syncMediaViews(); this._syncCalendarEvents(); this._syncNotificationsSeen(); },
         });
         this._island.setHoverEnabled(
             this._settings.get_boolean('hover-open'),
@@ -134,8 +134,8 @@ export default class UbuntuIsland extends Extension {
             this._settings.get_int('hover-close-delay'));
         this._island.setPanelBlend(this._settings.get_string('pill-style') === 'panel');
         this._autoHide = new NotchAutoHide(this._island);
-        this._card.actor.connect('notify::mapped', () => { this._syncWeather(); this._syncMediaViews(); this._syncProgressTimer(); });
-        this._island.actor.connect('notify::mapped', () => { this._syncWeather(); this._syncMediaViews(); this._syncProgressTimer(); this._syncCalendarEvents(); });
+        this._card.actor.connect('notify::mapped', () => { this._syncWeather(); this._syncSystemDetail(); this._syncMediaViews(); this._syncProgressTimer(); });
+        this._island.actor.connect('notify::mapped', () => { this._syncWeather(); this._syncSystemDetail(); this._syncMediaViews(); this._syncProgressTimer(); this._syncCalendarEvents(); });
         this._calendarEvents = new CalendarEventsService(this.path,state => this._renderCalendarEvents(state));
         this._calendarSessionSignal = Main.sessionMode.connect('updated', () => this._syncCalendarEvents());
         this._watchSettings();
@@ -154,7 +154,8 @@ export default class UbuntuIsland extends Extension {
         if (this._settings.get_boolean('enable-metrics')) {
             this._system = new SystemMonitor(
                 state => this._renderSystem(state),
-                this._settings.get_int('metrics-interval'));
+                this._settings.get_int('metrics-interval'),
+                detail => { if (this._enabled) this._card?.renderSystemDetail(detail); });
         }
         if (this._settings.get_boolean('enable-audio'))
             this._audio = new AudioService(state => this._renderAudio(state));
@@ -536,6 +537,12 @@ export default class UbuntuIsland extends Extension {
         this._media?.setQueueActive?.(mode === 'queue');
         if (mode === 'lyrics') this._lyrics?.load(this._states.media);
         else this._lyrics?.cancel();
+    }
+
+    // Temperature and disk are tab-only readings, so they stop once it hides.
+    _syncSystemDetail() {
+        this._system?.setDetailActive(Boolean(this._island?.expanded && !this._card?.quickAskOpen &&
+            this._card?._page === 'system' && this._card.actor.mapped));
     }
 
     _syncWeather() {
