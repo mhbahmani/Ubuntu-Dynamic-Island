@@ -12,19 +12,24 @@ test('the route map frames both points in the right-hand part, clear of the text
         for (const [a, b] of [[work, home], [home, airport], [work, work]]) {
             const view = routeMapView([a, b], size);
             for (const pin of view.pins) {
-                assert.ok(pin.x >= 0.59 && pin.x <= 0.93, `pin x ${pin.x} outside the map's free side`);
-                assert.ok(pin.y >= 0.14 && pin.y <= 0.69, `pin y ${pin.y} outside the frame`);
+                assert.ok(pin.x >= 0.57 && pin.x <= 0.94, `pin x ${pin.x} outside the map's free side`);
+                assert.ok(pin.y >= 0.12 && pin.y <= 0.71, `pin y ${pin.y} outside the frame`);
             }
-            assert.ok(view.zoom <= 16 && view.zoom >= 3);
+            assert.ok(view.level <= 16 && view.level >= 3 && view.zoom === Math.ceil(view.level - 1e-9));
+            // The zoom is as close as the frame allows: one pin reaches its edge.
+            if (a !== b) assert.ok(view.pins.some(pin => Math.min(Math.abs(pin.x - 0.58), Math.abs(pin.x - 0.93),
+                Math.abs(pin.y - 0.13), Math.abs(pin.y - 0.7)) < 0.01), 'Zoom does not fill the frame');
         }
     assert.ok(routeMapView([work, home]).zoom > routeMapView([home, airport]).zoom, 'Longer trips zoom out');
 });
 
-test('the map is drawn at the page size with normal-size tiles covering it', () => {
+test('the map is drawn from the next zoom level at up to twice the page size, with tiles covering it', () => {
     for (const size of [DEFAULT_MAP_SIZE, narrow, {width: 560, height: 260}]) {
         const view = routeMapView([work, home], size);
-        assert.equal(view.width, size.width);
-        assert.equal(view.height, size.height);
+        const ratio = 2 ** (view.zoom - view.level);
+        assert.ok(ratio >= 1 && ratio < 2, `Tile scale ${ratio}`);
+        assert.ok(Math.abs(view.width - size.width * ratio) <= 1 && Math.abs(view.height - size.height * ratio) <= 1,
+            'Image does not follow the page shape');
         assert.ok(view.tiles.length <= (Math.ceil(view.width / 256) + 1) * (Math.ceil(view.height / 256) + 1));
         for (const tile of view.tiles) {
             assert.match(tile.key, new RegExp(`^${view.zoom}/\\d+/\\d+$`));
@@ -33,11 +38,12 @@ test('the map is drawn at the page size with normal-size tiles covering it', () 
         for (const [x, y] of [[0, 0], [view.width - 1, view.height - 1], [view.width >> 1, view.height >> 1]])
             assert.ok(view.tiles.some(t => x >= t.x && x < t.x + 256 && y >= t.y && y < t.y + 256), `uncovered ${x},${y}`);
     }
-    // A 9 km trip fits at zoom 11, drawn at normal tile size.
-    assert.ok(routeMapView([work, home], DEFAULT_MAP_SIZE).zoom >= 11, 'Short trips are zoomed out too far');
+    // Trips zoom in as far as they fit: a 7.5 km trip reaches level 11.7.
+    const shortTrip = routeMapView([{latitude: 35.745, longitude: 51.42}, {latitude: 35.705, longitude: 51.37}], DEFAULT_MAP_SIZE);
+    assert.ok(shortTrip.level > 11.6 && shortTrip.zoom === 12, `Short trip zoom ${shortTrip.level}`);
     assert.equal(routeMapView([], DEFAULT_MAP_SIZE), null);
     assert.equal(routeMapView([{latitude: NaN, longitude: 1}], DEFAULT_MAP_SIZE), null);
-    assert.equal(routeMapView([work], {width: 99999, height: 99999}).width, 1200, 'Huge pages are capped');
+    assert.ok(routeMapView([work], {width: 99999, height: 99999}).width <= 1200, 'Huge pages are capped');
 });
 
 test('routes from the current location only show the destination', () => {

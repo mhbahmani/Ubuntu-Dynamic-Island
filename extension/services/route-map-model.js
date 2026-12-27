@@ -1,14 +1,16 @@
 import {project} from './map-model.js';
 
 // The Commute tab's map, independent of GTK and network access. The map fills
-// the whole page behind the text. It is drawn at the page's logical size with
-// tiles at their normal size (the display scales it up on HiDPI, as web maps
-// do), so streets and labels stay readable. The route's points are framed in
-// the right-hand part, clear of the text and the controls.
+// the whole page behind the text, and the route's points are framed in the
+// right-hand part, clear of the text and the controls. The zoom is fractional:
+// it goes as close as the frame allows. Tiles come from the next whole zoom
+// level and the image is drawn at their resolution (up to twice the page's
+// logical size), so the display only ever scales it down on a 100% screen,
+// or a little up on HiDPI: streets stay sharp at their normal width.
 export const DEFAULT_MAP_SIZE = Object.freeze({width: 440, height: 208}); // logical pixels
 // Clear of the text (left), the refresh button (top) and the attribution
 // line above the controls (bottom).
-const FRAME = Object.freeze({left: 0.6, right: 0.92, top: 0.15, bottom: 0.68});
+const FRAME = Object.freeze({left: 0.58, right: 0.93, top: 0.13, bottom: 0.7});
 const MAX_ZOOM = 16, MIN_ZOOM = 3, SINGLE_ZOOM = 15;
 const MAX_SIDE = 1200;
 export const MAP_ATTRIBUTION = '© OpenStreetMap contributors';
@@ -17,38 +19,34 @@ export const MAP_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 const valid = point => point && Number.isFinite(point.latitude) && Number.isFinite(point.longitude);
 
 // Tiles to fetch for `points` (the start, when it is a saved place, and the
-// destination) on a map of `size` logical pixels.
+// destination) on a map of `size` logical pixels. `level` is the fractional
+// zoom shown; `zoom` the tiles' zoom; `width` and `height` the image in tile
+// pixels (the page size times 2^(zoom - level)).
 export function routeMapView(points, size = DEFAULT_MAP_SIZE) {
     points = (points ?? []).filter(valid);
-    const width = Math.round(Math.min(MAX_SIDE, Math.max(64, Number(size?.width) || 0)));
-    const height = Math.round(Math.min(MAX_SIDE, Math.max(64, Number(size?.height) || 0)));
-    if (!points.length || !Number.isFinite(width) || !Number.isFinite(height)) return null;
-    const frameWidth = (FRAME.right - FRAME.left) * width;
-    const frameHeight = (FRAME.bottom - FRAME.top) * height;
-    const extent = zoom => {
-        const projected = points.map(point => project(point, zoom));
-        const xs = projected.map(p => p.x), ys = projected.map(p => p.y);
-        return {minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys)};
-    };
-    let zoom = points.length > 1 ? MAX_ZOOM : SINGLE_ZOOM;
-    while (points.length > 1 && zoom > MIN_ZOOM) {
-        const box = extent(zoom);
-        if (box.maxX - box.minX <= frameWidth && box.maxY - box.minY <= frameHeight) break;
-        zoom--;
-    }
-    const box = extent(zoom);
-    const left = (box.minX + box.maxX) / 2 - (FRAME.left + FRAME.right) / 2 * width;
-    const top = (box.minY + box.maxY) / 2 - (FRAME.top + FRAME.bottom) / 2 * height;
+    const pageWidth = Math.round(Math.min(MAX_SIDE / 2, Math.max(64, Number(size?.width) || 0)));
+    const pageHeight = Math.round(Math.min(MAX_SIDE / 2, Math.max(64, Number(size?.height) || 0)));
+    if (!points.length || !Number.isFinite(pageWidth) || !Number.isFinite(pageHeight)) return null;
+    // Extent in world pixels at zoom 0; zoom z multiplies it by 2^z.
+    const world = points.map(point => project(point, 0));
+    const spanX = Math.max(...world.map(p => p.x)) - Math.min(...world.map(p => p.x));
+    const spanY = Math.max(...world.map(p => p.y)) - Math.min(...world.map(p => p.y));
+    const fit = Math.min(spanX ? Math.log2((FRAME.right - FRAME.left) * pageWidth / spanX) : Infinity,
+        spanY ? Math.log2((FRAME.bottom - FRAME.top) * pageHeight / spanY) : Infinity);
+    const level = points.length > 1 ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, fit)) : SINGLE_ZOOM;
+    const zoom = Math.ceil(level - 1e-9), ratio = 2 ** (zoom - level);
+    const width = Math.round(pageWidth * ratio), height = Math.round(pageHeight * ratio);
+    const projected = points.map(point => project(point, zoom));
+    const xs = projected.map(p => p.x), ys = projected.map(p => p.y);
+    const left = (Math.min(...xs) + Math.max(...xs)) / 2 - (FRAME.left + FRAME.right) / 2 * width;
+    const top = (Math.min(...ys) + Math.max(...ys)) / 2 - (FRAME.top + FRAME.bottom) / 2 * height;
     const count = 2 ** zoom;
     const tiles = [];
     for (let y = Math.max(0, Math.floor(top / 256)); y <= Math.min(count - 1, Math.floor((top + height - 1) / 256)); y++)
         for (let x = Math.floor(left / 256); x <= Math.floor((left + width - 1) / 256); x++)
             tiles.push({key: `${zoom}/${((x % count) + count) % count}/${y}`, x: Math.round(x * 256 - left), y: Math.round(y * 256 - top)});
-    const pins = points.map(point => {
-        const p = project(point, zoom);
-        return {x: (p.x - left) / width, y: (p.y - top) / height};
-    });
-    return {zoom, width, height, tiles, pins, radius: 19};
+    const pins = projected.map(p => ({x: (p.x - left) / width, y: (p.y - top) / height}));
+    return {zoom, level, width, height, tiles, pins, radius: Math.round(19 * ratio)};
 }
 
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -101,7 +99,7 @@ export function bakeRouteMap(view, tiles, tint = null) {
 // Disk cache name for a baked map: the tiles, size and tint it was made from.
 // Bump the version when the baking changes so old images are not reused.
 export function routeMapCacheKey(view, tint) {
-    return JSON.stringify([2, view.zoom, view.width, view.height, view.tiles.map(tile => [tile.key, tile.x, tile.y]),
+    return JSON.stringify([3, view.zoom, view.width, view.height, view.tiles.map(tile => [tile.key, tile.x, tile.y]),
         Array.isArray(tint) ? tint : null]);
 }
 

@@ -67,10 +67,11 @@ export class CommuteView {
 
         const estimateBlock = column('ubuntu-island-commute-estimate-block');
         this.estimateBlock = estimateBlock;
-        // The block takes the spare height (top-aligned), keeping the status
-        // and controls at the bottom without an extra row gap.
+        // The block takes the spare height and sits centred in it, so the gap
+        // splits between the title and the controls instead of collecting
+        // under the route; the controls stay at the bottom.
         estimateBlock.y_expand = true;
-        estimateBlock.y_align = Clutter.ActorAlign.START;
+        estimateBlock.y_align = Clutter.ActorAlign.CENTER;
         estimateBlock.add_child(label('ARRIVE BY', 'ubuntu-island-commute-eyebrow'));
         this.arrival = label('—', 'ubuntu-island-commute-arrive');
         estimateBlock.add_child(this.arrival);
