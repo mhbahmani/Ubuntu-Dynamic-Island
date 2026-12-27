@@ -96,8 +96,14 @@ export class WeatherScene {
             x_expand: true, y_expand: true, clip_to_allocation: true, reactive: false});
         this.theme = St.ThemeContext.get_for_stage(global.stage);
         this.themeId = this.theme.connect('notify::scale-factor', () => this.reload());
-        this.actor.connect('notify::allocation', () => this.resize());
-        this.actor.connect('notify::mapped', () => this.sync());
+        // A tab switch can map the sky before it is laid out: the visibility
+        // check then sees no height and no timer starts. Retry once the
+        // allocation arrives, so the sky never stays frozen until a revisit.
+        this.actor.connect('notify::allocation', () => { this.resize(); this.resume(); });
+        this.actor.connect('notify::mapped', () => {
+            if (!this.actor.mapped) this.settled = false;
+            this.sync();
+        });
         this.actor.connect('destroy', () => this.destroy());
         this.opacityId = settings.connect('changed::surface-opacity', () => this.style());
         this.ids = ['weather-motion', 'disable-animations'].map(key => settings.connect(`changed::${key}`, () => this.sync()));
@@ -154,6 +160,13 @@ export class WeatherScene {
             return;
         }
         this.active = active;
+        this.settled = false;
+        this.sync();
+    }
+    // Start the timer if the sky should be moving but is not (an earlier check
+    // ran before layout). A subtle burst that already finished stays finished.
+    resume() {
+        if (this.timer || this.settled || this.dead || !this.actor.mapped || !this.active || !this.motion()) return;
         this.sync();
     }
     // `seed` names the place and day, so the arrangement stays the same for
@@ -338,7 +351,7 @@ export class WeatherScene {
             if (mode === 'live' && this.event && this.phase > this.event.start + this.event.duration)
                 this.event = rollEvent(this.random, this.phase + eventDelay(this.random));
             this.paint();
-            if (mode === 'subtle' && elapsed >= SUBTLE_SECONDS) { this.timer = 0; return GLib.SOURCE_REMOVE; }
+            if (mode === 'subtle' && elapsed >= SUBTLE_SECONDS) { this.timer = 0; this.settled = true; return GLib.SOURCE_REMOVE; }
             return GLib.SOURCE_CONTINUE;
         });
     }

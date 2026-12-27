@@ -972,6 +972,18 @@ export default class Smoke extends UbuntuIsland {
         this._card.selectPage('weather');
         this._island.expand(); await delay(700);
         assert(scene.timer !== 0, `Weather sky did not animate after opening: active=${scene.active} view=${scene.inViewport()}`);
+        // A tab switch can map the sky before it is allocated, so the first
+        // visibility check fails; the allocation that follows must start it.
+        const inViewport = scene.inViewport;
+        scene.inViewport = () => false;
+        scene.sync();
+        assert(scene.timer === 0, 'Fixture could not stop the sky');
+        scene.inViewport = inViewport;
+        scene.actor.notify('allocation');
+        assert(scene.timer !== 0, 'Weather sky stayed frozen after its allocation arrived');
+        for (let i = 0; i < 4; i++) { this._card.selectPage('system'); this._card.selectPage('weather'); }
+        await delay(400);
+        assert(scene.timer !== 0, `Weather sky froze after quick tab switches: active=${scene.active} view=${scene.inViewport()}`);
         const openedAt = scene.phase;
         await delay(400);
         assert(scene.phase > openedAt, 'Weather sky time did not advance');
