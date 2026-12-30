@@ -4,7 +4,7 @@ Music, system activity and your next appointment in a notch at the top of your U
 
 **Ubuntu 24.04** · **GNOME Shell 46** · **Wayland**
 
-https://github.com/user-attachments/assets/0d6e1b67-579b-4400-afae-7a3b5dbe287e
+https://github.com/user-attachments/assets/d1071c59-fa89-4f80-91af-2a3d2de66415
 
 ## Install
 
