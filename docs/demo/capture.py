@@ -59,7 +59,7 @@ def main():
                ISLAND_VIDEO_OUTPUT=str(root), ISLAND_VIDEO_PROBE=os.environ.get('ISLAND_VIDEO_PROBE', '0'))
     print(f'Private capture: {root}', flush=True)
     result = subprocess.run(['python3', str(preview), '--headless', '--defaults', '--size', '2560x1440',
-                    '--ignore-power-saver', '--duration', '55' if env['ISLAND_VIDEO_PROBE'] == '1' else '90'], env=env, check=False, start_new_session=True)
+                    '--ignore-power-saver', '--duration', '70' if env['ISLAND_VIDEO_PROBE'] == '1' else '100'], env=env, check=False, start_new_session=True)
     if not (root / 'complete.json').exists():
         raise RuntimeError(f'Recording did not complete; inspect logs in {root}')
     if result.returncode not in (0, 143, -15):

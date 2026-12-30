@@ -1,6 +1,6 @@
 # Ubuntu Island feature video
 
-A 58-second, 1920×1080, 60fps tour of the real GNOME Shell UI. Remotion
+A 68-second, 1920×1080, 60fps tour of the real GNOME Shell UI. Remotion
 adds the feature captions; the interface is recorded from the bundled preview
 fixtures, including native expansion and tab transitions.
 
@@ -34,8 +34,8 @@ Capture requires the existing native preview dependencies, FFmpeg, PipeWire,
 WirePlumber 0.4 and GNOME's screencast service. No packages are installed by the
 capture command. Remotion downloads its rendering browser when first needed.
 
-`capture.py` records approximately 71 seconds of 2560×1440 footage; its
-private GNOME session is limited to 90 seconds. Native opening/closing animations are captured with GNOME’s
+`capture.py` records approximately 75 seconds of 2560×1440 footage; its
+private GNOME session is limited to 100 seconds. Native opening/closing animations are captured with GNOME’s
 slowdown factor, then retimed in `prepare.py` to provide more real samples
 through each transition. No synthetic motion frames are generated. The script
 normalizes the result to 60fps and aligns captions and camera cues to the new

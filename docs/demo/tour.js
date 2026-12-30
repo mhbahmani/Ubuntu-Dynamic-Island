@@ -114,7 +114,11 @@ export async function recordTour(preview) {
     cue('zoom'); fadeDesktop(255); await delay(2300);
     chapter('opening');
     await shot('notch');
-    await delay(650); await morph(true); await delay(600);
+    // The notch glides to fit its content: slide Agents out and back in.
+    await delay(500);
+    preview._settings.set_boolean('pill-show-agents', false); await delay(1300);
+    preview._settings.set_boolean('pill-show-agents', true); await delay(1300);
+    await morph(true); await delay(600);
     await shot('media');
     if (probe) {
         await page('weather'); await delay(1200); await shot('weather');
@@ -130,7 +134,8 @@ export async function recordTour(preview) {
         chapter('bluetooth'); await page('bluetooth'); await delay(900);
         preview._bluetooth.toggle(preview._states.bluetooth.devices[1]); await delay(1700); await shot('bluetooth');
         chapter('weather'); await page('weather'); await delay(3200); await shot('weather');
-        chapter('commute'); await page('commute'); await delay(2600); await shot('commute');
+        // The route map loads once the page settles; give it time to fade in.
+        chapter('commute'); await page('commute'); await delay(3000); await shot('commute');
         chapter('agents'); await page('agents'); await delay(3000); await shot('agents');
         chapter('notifications'); await page('notifications'); await delay(2800);
         await shot('notifications');

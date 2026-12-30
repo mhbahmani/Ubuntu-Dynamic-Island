@@ -64,39 +64,39 @@ export const FeatureTour: React.FC = () => {
       </Interactive.Div>
       <Interactive.Div name="Platform" style={{position: 'absolute', top: 84, right: 100, color: '#888E9A', fontSize: 19, letterSpacing: 3}}>GNOME SHELL 46 / WAYLAND</Interactive.Div>
       <Track name="Feature captions">
-        <Sequence name="desktop" durationInFrames={469}>
+        <Sequence name="desktop" durationInFrames={479}>
         </Sequence>
-        <Sequence name="opening" from={469} durationInFrames={138}>
-          <Chapter number="01" tag="AT A GLANCE" title={'Small space.\nMore control.'} detail="Weather, commute, agents, CPU and bandwidth. Your day at a glance." />
+        <Sequence name="opening" from={479} durationInFrames={283}>
+          <Chapter number="01" tag="AT A GLANCE" title={'Small space.\nMore control.'} detail="Music, weather, commute, agents and bandwidth. It glides to fit what you show." />
         </Sequence>
-        <Sequence name="media" from={607} durationInFrames={144}>
-          <Chapter number="02" tag="MEDIA" title={'Stay in\nthe flow.'} detail="Your current track, artwork and playback controls, always within reach." />
+        <Sequence name="media" from={762} durationInFrames={144}>
+          <Chapter number="02" tag="MEDIA" title={'Stay in\nthe flow.'} detail="Your track, its artwork and playback controls, tinted to match the cover." />
         </Sequence>
-        <Sequence name="system" from={751} durationInFrames={167}>
-          <Chapter number="03" tag="SYSTEM" title={'A pulse on\nyour desktop.'} detail="CPU, memory and network activity at a glance." />
+        <Sequence name="system" from={906} durationInFrames={168}>
+          <Chapter number="03" tag="SYSTEM" title={'A pulse on\nyour desktop.'} detail="CPU, memory and disk at a glance, with per-core load, temperature and network." />
         </Sequence>
-        <Sequence name="audio" from={918} durationInFrames={171}>
+        <Sequence name="audio" from={1074} durationInFrames={173}>
           <Chapter number="04" tag="SOUND" title={'The right\noutput.'} detail="Switch between speakers and headphones without leaving your flow." />
         </Sequence>
-        <Sequence name="bluetooth" from={1089} durationInFrames={175}>
+        <Sequence name="bluetooth" from={1247} durationInFrames={172}>
           <Chapter number="05" tag="BLUETOOTH" title={'Devices.\nWithin reach.'} detail="Manage connections and see supported battery levels." />
         </Sequence>
-        <Sequence name="weather" from={1264} durationInFrames={211}>
-          <Chapter number="06" tag="WEATHER · OPTIONAL" title={'A little\natmosphere.'} detail="Animated conditions and an hourly outlook, right here." />
+        <Sequence name="weather" from={1419} durationInFrames={216}>
+          <Chapter number="06" tag="WEATHER · OPTIONAL" title={'A little\natmosphere.'} detail="A realistic sky that drifts with the real wind, and the days ahead." />
         </Sequence>
-        <Sequence name="commute" from={1475} durationInFrames={177}>
-          <Chapter number="07" tag="COMMUTE · OPTIONAL" title={'Before\nyou head out.'} detail="Check your saved route and its estimated journey time." />
+        <Sequence name="commute" from={1635} durationInFrames={506}>
+          <Chapter number="07" tag="COMMUTE · OPTIONAL" title={'Before\nyou head out.'} detail="When you will arrive, over a map of your route." />
         </Sequence>
-        <Sequence name="agents" from={1652} durationInFrames={197}>
+        <Sequence name="agents" from={2141} durationInFrames={205}>
           <Chapter number="08" tag="AGENTS · EXPERIMENTAL" title={'Keep work\nin sight.'} detail="Follow local coding-agent sessions and their reported status." />
         </Sequence>
-        <Sequence name="notifications" from={1849} durationInFrames={182}>
+        <Sequence name="notifications" from={2346} durationInFrames={192}>
           <Chapter number="09" tag="NOTIFICATIONS · OPTIONAL" title={'Catch up.\nClear the noise.'} detail="Your recent notifications, together in one place." />
         </Sequence>
-        <Sequence name="calendar" from={2031} durationInFrames={310}>
+        <Sequence name="calendar" from={2538} durationInFrames={353}>
           <Chapter number="10" tag="CALENDAR · OPTIONAL" title={'Every date.\nIts own story.'} detail="Change the day, see its events. Discover holidays across calendar systems." />
         </Sequence>
-        <Sequence name="settings" from={2341} durationInFrames={445}>
+        <Sequence name="settings" from={2891} durationInFrames={498}>
           <Chapter number="11" tag="MAKE IT YOURS" title={'Your desktop.\nYour choices.'} detail="Choose your look. Arrange the notch to match your workflow." />
           <SettingsDetail />
           <div style={{position: 'absolute', left: 100, top: 870, width: 620, height: 65, overflow: 'hidden'}}>
@@ -104,7 +104,7 @@ export const FeatureTour: React.FC = () => {
               style={{position: 'absolute', width: 1664, height: 936, left: -522, top: 0}} />
           </div>
         </Sequence>
-        <Sequence name="personalize" from={2786} durationInFrames={694}>
+        <Sequence name="personalize" from={3389} durationInFrames={691}>
           <Chapter number="12" tag="LIVE PERSONALIZATION" title={'A different\nshade of you.'} detail="Seven colors. One island. Find the shade that fits your desktop." />
         </Sequence>
       </Track>

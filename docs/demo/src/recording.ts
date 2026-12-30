@@ -2,38 +2,38 @@
 export const recording = {
   "chapters": {
     "desktop": 0,
-    "opening": 469,
-    "media": 607,
-    "system": 751,
-    "audio": 918,
-    "bluetooth": 1089,
-    "weather": 1264,
-    "commute": 1475,
-    "agents": 1652,
-    "notifications": 1849,
-    "calendar": 2031,
-    "settings": 2341,
-    "personalize": 2786
+    "opening": 479,
+    "media": 762,
+    "system": 906,
+    "audio": 1074,
+    "bluetooth": 1247,
+    "weather": 1419,
+    "commute": 1635,
+    "agents": 2141,
+    "notifications": 2346,
+    "calendar": 2538,
+    "settings": 2891,
+    "personalize": 3389
   },
   "cues": {
-    "zoom": 330,
-    "theme-ocean": 2936,
-    "theme-forest": 2971,
-    "theme-ember": 3007,
-    "theme-lagoon": 3043,
-    "theme-amethyst": 3079,
-    "theme-berry": 3114,
-    "theme-graphite": 3148,
-    "return": 3213
+    "zoom": 341,
+    "theme-ocean": 3538,
+    "theme-forest": 3575,
+    "theme-ember": 3610,
+    "theme-lagoon": 3647,
+    "theme-amethyst": 3683,
+    "theme-berry": 3722,
+    "theme-graphite": 3756,
+    "return": 3820
   },
   "preferences": [
     {
       "name": "appearance",
-      "at": 2474
+      "at": 3071
     },
     {
       "name": "notch",
-      "at": 2570
+      "at": 3167
     }
   ]
 };

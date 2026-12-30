@@ -25,6 +25,9 @@ export async function configureDemo(preview) {
     settings.set_boolean('disable-animations', false);
     settings.set_boolean('hover-open', false);
     settings.set_int('pill-title-characters', 18);
+    // The artwork music style: the cover, title and a level indicator in the notch.
+    settings.set_string('pill-media-style', 'artwork');
+    settings.set_boolean('pill-show-artwork', true);
     settings.set_strv('pill-date-calendars', ['gregorian']);
     settings.set_boolean('calendar-use-calendar-language', false);
     settings.set_strv('pill-order', ['media', 'weather', 'commute', 'agents', 'cpu', 'network', 'date', 'time', 'bluetooth']);
@@ -68,7 +71,8 @@ export async function configureDemo(preview) {
         Gio.File.new_for_path(`${preview.path}/assets/video/believer-cover.jpg`).get_uri(), 512,
         content => {
             if (!content) { reject(new Error('Believer artwork did not load')); return; }
-            preview._card.renderArt(content);
+            // The same path as a real track, so the notch receives the cover too.
+            preview._showArt(content);
             resolve();
         }));
     artwork.destroy();
